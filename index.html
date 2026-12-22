@@ -4590,13 +4590,17 @@ return group}
 let lucky=makeCoin();hands.add(lucky)
 const lamp3=new T.Group(),darkWood=new T.MeshStandardMaterial({color:0x643920,roughness:.5}),silk=new T.MeshBasicMaterial({color:0xc5934a})
 attach(lamp3,paperLamp.g,lampMaterial(0xffb263,0xff9c42,.95)).scale.setScalar(LAMP)
-let wishCard=document.createElement('canvas');wishCard.width=208;wishCard.height=1024
+let wishCard=document.createElement('canvas');wishCard.width=380;wishCard.height=1024
 let cardMap=new T.CanvasTexture(wishCard);cardMap.colorSpace=T.SRGBColorSpace
 function tag(text){
-let ctx=wishCard.getContext('2d'),all=Array.from(text||'소원').slice(0,10),room=v=>v===' '?.5:1,total=all.reduce((n,v)=>n+room(v),0),step=Math.min(136,944/total),y=512-step*total/2
-ctx.fillStyle='#ffedc4';ctx.fillRect(0,0,208,1024);ctx.strokeStyle='#b67734';ctx.lineWidth=7;ctx.strokeRect(11,11,186,1002);ctx.fillStyle='#7d301b';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+Math.floor(Math.min(124,step*1.04))+'px Batang,"Noto Serif KR",serif'
-for(let v of all){ctx.fillText(v,104,y+step*room(v)/2);y+=step*room(v)}cardMap.needsUpdate=true}
-tag('소원');for(let k of [1,-1])attach(lamp3,new T.PlaneGeometry(.0459,.226),new T.MeshBasicMaterial({map:cardMap}),0,-.3,.058*k).rotation.y=k<0?pi:0
+let ctx=wishCard.getContext('2d'),all=Array.from(text||'소원').slice(0,20),lines=[all]
+// 10자가 넘으면 가운데에 가까운 띄어쓰기에서 두 줄로 나눈다
+if(all.length>10){let cut=Math.ceil(all.length/2),best=99;all.forEach((v,i)=>{let longer=Math.max(i,all.length-i-1);if(v===' '&&longer<=10&&longer<best){best=longer;cut=i}})
+lines=[all.slice(0,cut),all.slice(cut)].map(v=>Array.from(v.join('').trim()))}
+const room=v=>v===' '?.5:1,size=v=>v.reduce((n,c)=>n+room(c),0),total=Math.max(...lines.map(size)),step=Math.min(136,944/total)
+ctx.fillStyle='#ffedc4';ctx.fillRect(0,0,380,1024);ctx.strokeStyle='#b67734';ctx.lineWidth=7;ctx.strokeRect(11,11,358,1002);ctx.fillStyle='#7d301b';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+Math.floor(Math.min(124,step*1.04))+'px Batang,"Noto Serif KR",serif'
+lines.forEach((line,j)=>{let x=190+(j-(lines.length-1)/2)*156,y=512-step*total/2;for(let v of line){ctx.fillText(v,x,y+step*room(v)/2);y+=step*room(v)}});cardMap.needsUpdate=true}
+tag('소원');for(let k of [1,-1])attach(lamp3,new T.PlaneGeometry(.0839,.226),new T.MeshBasicMaterial({map:cardMap}),0,-.3,.058*k).rotation.y=k<0?pi:0
 let lanternLight=new T.PointLight(0xff9e3d,.12,.85,2);lamp3.add(lanternLight)
 hands.add(lamp3);const hungLamp=lamp3.clone();world.add(hungLamp);hungLamp.position.set(0,1.635,-2);hungLamp.visible=false
 
@@ -4646,9 +4650,9 @@ else msg('가까운 석상에 화면 중앙의 점을 맞춰 주세요')
 function wishInput(){
 if(phase==='hanging')return;if(phase==='hung'){phase='ready';lamp3.visible=true;hands.visible=true;started=performance.now()}
 exitMouse()
-modal('연등에 소원 적기','<form id=wishForm><p>소원은 이 창을 닫거나 새로고침하면 사라집니다.</p><p id=wishRule>10자 이내로 써주세요.</p><input aria-label="소원" aria-describedby=wishRule placeholder="모두 평안하기를" maxlength=10 required><button class=primary type=submit>연등 걸기</button></form>')
+modal('연등에 소원 적기','<form id=wishForm><p>소원은 이 창을 닫거나 새로고침하면 사라집니다.</p><p id=wishRule>20자 이내로 써주세요.</p><input aria-label="소원" aria-describedby=wishRule placeholder="우리 가족 모두 건강하고 행복하길" maxlength=20 required><button class=primary type=submit>연등 걸기</button></form>')
 let input=$('#wishForm input');input.value=w;input.focus()
-$('#wishForm').onsubmit=e=>{e.preventDefault();let val=Array.from(input.value.trim()).slice(0,10).join('').trim();if(!val){input.focus();return}
+$('#wishForm').onsubmit=e=>{e.preventDefault();let val=Array.from(input.value.trim()).slice(0,20).join('').trim();if(!val){input.focus();return}
 w=val;tag(w);dlg.close();phase='hanging';wishTime=performance.now();action.hidden=true;tip.textContent='거치대에 소원을 걸고 있어요'
 flight=new T.Group();lamp3.visible=true}
 }
