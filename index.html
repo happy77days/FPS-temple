@@ -5290,11 +5290,20 @@ dawn.reserve(rawModels.filter(Boolean).length+1)
 loadedAssets[12]=buildRack();world.add(loadedAssets[12]);gpu.shadowMap.needsUpdate=true
 registerModels(rawModels)
 preloadModels([rawModels[13],...rawModels.slice(0,4)])
+// 다운로드 중에 야외 재질별로 한 번만 컴파일을 시작한다. 첫 렌더가 최종 준비를 확인한다.
+if(phone&&gpu.compileAsync&&gpu.extensions.has('KHR_parallel_shader_compile')){
+ const preview=new T.Group(),materials=new Set()
+ world.traverseVisible(o=>{
+  if(!o.isMesh||o.isInstancedMesh||materials.has(o.material))return
+  materials.add(o.material)
+  preview.add(new T.Mesh(o.geometry,o.material))
+ })
+ gpu.compileAsync(preview,cam,world).catch(e=>console.warn(e))
+}
 for(let i of [13,0,1,2,3,4,5,6,7,8,9,10,11]){
 if(!rawModels[i])continue
 let bytes=await takeModel(rawModels[i]);rawModels[i]=null
 if(i<8)preloadModels([rawModels[i+4]])
-
 let model=await outdoorModel(bytes)
 if(i===6)model.traverse(o=>{
 if(!o.isMesh||!o.geometry.index)return
