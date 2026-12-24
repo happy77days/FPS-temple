@@ -11,9 +11,7 @@
 const bx=3.75,bz=-4.84
 let px=0,pz=12.25,yaw=.1,pitch=-.04,keys={},last=0,step=0,near=-1,drag=null
 const land=$('#land'),hint=$('#hint')
-function locked(){return document.pointerLockElement===land}
 function clearKeys(){stopWalk();keys={};drag=null}
-function exitMouse(){if(locked())document.exitPointerLock()}
 function distance(i){return Math.hypot(px-targets[i].x,pz-targets[i].z)}
 function ready(i){return i===0?abs(px+6)<1.17&&abs(pz-2)<2.96:distance(i)<[0,3.5,3.6,3.8,5.35][i]}
 function interact(i){if(!s&&!dlg.open&&i>=0)visitMission(i+1)}
@@ -112,7 +110,7 @@ function visitMission(m,guardian,slot){
   if((m===5||m===6)&&!window.budai){msg('포대화상을 불러오는 중입니다');return}
   if(m!==3&&!window.rigDone){msg('손 모델을 불러오는 중입니다');return}
   if(mode)playExit()
-  clearKeys();exitMouse()
+  clearKeys()
   const i=guardian??Math.max(0,animals.findIndex((_,n)=>!found.includes(n)))
   const poses=[null,[-6,2,pi/2,-1.08],[0,-2+Math.max(1.97,2.06/cam.aspect),0,-.099],[7.1,4-1.39*i,pi/2,-.14],[9.48,7.3,1.32,-.023],[bx,bz+Math.max(2.71,1.04/cam.aspect+.79),0,.055],[bx,bz+2.62,0,-.692]]
   const [x,z,a,b]=poses[m]||[-2,-4.92,0,.04]

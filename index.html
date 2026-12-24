@@ -162,7 +162,7 @@ dialog:has(#wishForm){max-height:90dvh;overflow:auto}
 <header><button id=brand onclick="go(0)"></button><button id=log onclick="journal()"></button><button class=round id=sound title="소리 켜기" onclick="waves()"></button><button class=round id=full title="전체 화면" onclick="fullscreen()"></button></header>
 <div id=notice role=status></div><footer></footer><nav></nav><dialog></dialog>
 <!-- 스크립트는 아래 순서대로 실행된다. 앞 파일의 전역 변수와 함수를 뒤 파일이 쓰므로 순서를 바꾸지 않는다. 파일별 내용은 README의 "코드 찾기" 참고. -->
-<script src="js/core/boot.js"></script>
+<script src="js/core/boot.js" onerror="var b=document.querySelector('#dawnBoot button');document.querySelector('#dawnBoot span').textContent='불러오지 못했습니다';b.textContent='다시 시도';b.onclick=function(){location.reload()};b.disabled=false"></script>
 <script src="js/vendor/three-bundle.js"></script>
 <script src="js/data/hall-sounds.js"></script>
 <script src="js/core/state.js"></script>

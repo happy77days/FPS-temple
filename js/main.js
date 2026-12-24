@@ -13,5 +13,5 @@ if(!mode)hud();else if(mode===3){drawmap()}else handMotion(t)
 updateDetails()
 mixWater()
 let show=hands.visible;hands.visible=false;animateCoast(t);hands.visible=show;sanctuary.render()}
-window.walkReset=()=>{if(mode)playExit();clearKeys();exitMouse()}
+window.walkReset=()=>{if(mode)playExit();clearKeys()}
 go(0);sanctuary.prepare();dawn.seal()

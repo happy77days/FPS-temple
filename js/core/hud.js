@@ -59,7 +59,7 @@ missionTip.setAttribute('role','tooltip');document.body.append(missionTip)
 let hoveredMission=0
 function hideMissionTip(){missionTip.hidden=true;hoveredMission=0}
 function showMissionTip(anchor,id){
-  if(!id||journey||dlg.open||locked()||sanctuary.active)return hideMissionTip()
+  if(!id||journey||dlg.open||sanctuary.active)return hideMissionTip()
   hoveredMission=anchor===map?id:0
   missionTip.textContent=(anchor===map?id+' · ':'')+missionName(id)
   missionTip.hidden=false

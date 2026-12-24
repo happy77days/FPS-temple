@@ -81,9 +81,10 @@ function unlockSound(e){
 for(const type of ['pointerdown','touchend','keydown','click'])document.addEventListener(type,unlockSound,true)
 let coastLevel,fallLevel,quietHall=false,lastMix=-1
 function chime(f){
- if(!playing||quietHall)return
+ if(!playing)return
  const o=audio.createOscillator(),g=audio.createGain()
- o.frequency.value=f;o.connect(g).connect(gain)
+ // 법당 안에서는 야외 출력(gain)이 꺼져 있으므로 법당 출력으로 보낸다.
+ o.frequency.value=f;o.connect(g).connect(quietHall?hallLevel:gain)
  g.gain.value=.075;g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+2)
  o.start();o.stop(audio.currentTime+2)
 }

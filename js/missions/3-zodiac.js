@@ -7,7 +7,7 @@
 //       12    연등 거치대 (모델 없이 buildRack() 으로 만든다)
 //     석상별 보정: 6번 말은 좌우 대칭으로 다시 만들고, 3번 토끼는 손과 상자를 새로 조각한다.
 // ═══════════════════════════════════════════════════════════════
-function openAtlas(){exitMouse();clearKeys();book()}function book(){modal('십이지신 도감',(phone?'<p>난간을 따라 걸으며 석상을 터치해 도감에 기록하세요.</p>':'<p>난간을 따라 걸으며 석상을 직접 클릭하세요. 화면 중앙에 석상을 맞춘 뒤 E를 눌러도 됩니다.</p>')+'<div id=book>'+animals.map((a,i)=>'<div class="'+(found.includes(i)?'found':'')+'">'+han[i]+'<br>'+a+'</div>').join('')+'</div>')}
+function openAtlas(){clearKeys();book()}function book(){modal('십이지신 도감',(phone?'<p>난간을 따라 걸으며 석상을 터치해 도감에 기록하세요.</p>':'<p>난간을 따라 걸으며 석상을 직접 클릭하세요. 화면 중앙에 석상을 맞춘 뒤 E를 눌러도 됩니다.</p>')+'<div id=book>'+animals.map((a,i)=>'<div class="'+(found.includes(i)?'found':'')+'">'+han[i]+'<br>'+a+'</div>').join('')+'</div>')}
 let sculptures=[],loadedAssets=[],rotations=[2,2,2,1,2,2,3,2,2,2,2,2,3,0]
 function recordGuardian(i){
 if(!mode)startPlay(3)

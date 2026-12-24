@@ -230,7 +230,7 @@ function chooseWish(i){
 }
 function showWish(i){
   if(!wishes[i]||dlg.open)return
-  selectedSlot=i;exitMouse();clearKeys();msg('')
+  selectedSlot=i;clearKeys();msg('')
   modal('소원 연등 · '+slotName(i),'<canvas id="wishZoom" role="img"></canvas>'+btn('소원 수정','editWish()','primary')+btn('연등 내리기','removeWish()','removeLamp'))
   const zoom=$('#wishZoom'),paper=lamps[i].ink.map.image
   zoom.width=paper.width;zoom.height=paper.height

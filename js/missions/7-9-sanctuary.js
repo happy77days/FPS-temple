@@ -24,7 +24,7 @@ const sanctuary=(()=>{
  const root=new T.Group(),room=new T.Group(),leaves=[],mats=[],flames=[],smoke=[]
  root.position.set(X,Y,Z);world.add(root);root.add(room);room.visible=false
  const panel=new T.PlaneGeometry(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,16,10)
- const images=["assets/99d34445942a5c43.webp","assets/0b3dc75d5222d28c.webp","assets/bf3d8c1b9d0abf6f.webp","assets/d8ee29ae84b5efc0.webp"].map(s=>{
+ const images=["assets/99d34445942a5c43.webp","assets/0b3dc75d5222d28c.webp","assets/bf3d8c1b9d0abf6f.webp"].map(s=>{
    const tex=sceneTexture(s,loaded=>{for(const f of loaded.userData.finish)f()})
    tex.userData.finish=[];return tex
  })
@@ -85,7 +85,7 @@ const sanctuary=(()=>{
    const m=new T.MeshBasicMaterial({map:soft,color:0x140803,transparent:true,opacity:alpha,depthWrite:false})
    card(parent,m,x,y,z,w,d).rotation.x=-pi/2
  }
- const timber=surface(0,105,269,69,143),pattern=surface(2,565,10,256,65),lattice=surface(2,41,277,119,224),wall=surface(3,595,244,73,130)
+ const timber=surface(0,105,269,69,143),pattern=surface(2,565,10,256,65)
  const bronze=gilt.clone();bronze.color.setHex(0xb28254);bronze.roughness=.31
  // 문짝과 외벽이 함께 쓰는 정면 기준 좌표. 문턱은 로컬 y=0이다.
  const facade=new T.Group();root.add(facade)
@@ -704,7 +704,7 @@ $('#leaveDrum').onclick=leaveDrum
     }
  }
  function begin(name){
-    clearKeys();exitMouse();msg('');task=name;since=performance.now();status()
+    clearKeys();msg('');task=name;since=performance.now();status()
     origin=[px,pz,yaw,pitch]
  }
  function cross(){
@@ -834,7 +834,8 @@ $('#leaveDrum').onclick=leaveDrum
      if(h>4.9){hallBow=true;update();finish();chime(528);msg('평안한 하루가 되기를 기원합니다')}
    }else if(task==='incense'){
      const f=ease(0,1.4,h)-ease(1.65,2.87,h)
-     camera(px,Y+1.405-.32*f,pz-.29*f,0,-.59+.18*f)
+     // 몸을 일으키는 동안 시선도 정면으로 올려, 끝난 뒤의 시선(pitch=0)과 끊김 없이 이어지게 한다.
+     camera(px,Y+1.405-.32*f,pz-.29*f,0,(-.59+.18*f)*(1-ease(1.65,2.87,h)))
      const reach=ease(.38,1.4,h),release=ease(1.42,1.84,h)
      // 손가락을 놓은 뒤 향로 가장자리를 벗어나야 손목을 내린다.
      const pull=ease(1.6,2.33,h),lower=ease(2.19,2.87,h)

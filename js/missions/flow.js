@@ -30,7 +30,7 @@ body.removeAttribute('data-mode');playBar.hidden=true;powerUI.hidden=true;land.s
 function startPlay(m){if(!window.rigDone&&m!==3){msg('손 모델을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.');return}action.disabled=false;right.rotation.x=left.rotation.x=0;
 if(mode===3&&m===3){scan();return}
 if(mode)resetMode(false)
-exitMouse();clearKeys();mode=m;originPose=[px,pz,yaw,pitch];body.dataset.mode=m;started=performance.now();phase='ready';step=0
+clearKeys();mode=m;originPose=[px,pz,yaw,pitch];body.dataset.mode=m;started=performance.now();phase='ready';step=0
 playBar.hidden=false;action.hidden=false;powerUI.hidden=m!==1;tip.hidden=false;tip.textContent='';info.textContent=''
 right.visible=true;left.visible=m!==1;right.rotation.set(0,0,0);left.rotation.set(0,0,0);hands.visible=m===1||m===2;lucky.visible=m===1;lamp3.visible=m===2
 // ── 1 동전 던지기: 다리 중앙에서 돌그릇을 내려다본다

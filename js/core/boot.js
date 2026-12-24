@@ -64,6 +64,9 @@ const dawn=(()=>{
  document.addEventListener('keydown',lock,true)
  window.addEventListener('error',fail)
  window.addEventListener('unhandledrejection',fail)
+ // 스크립트 파일 하나라도 받지 못하면 그 기능만 빠진 채 시작될 수 있으므로 바로 실패로 처리한다.
+ // 파일을 받지 못한 오류는 창까지 올라오지 않아 캡처 단계에서 잡는다.
+ window.addEventListener('error',e=>{if(e.target instanceof HTMLScriptElement)fail()},true)
  watch()
  return {reserve,models(n){files+=n},fetched(){fetched++;update()},complete(){done++;update()},seal(){sealed=true;update()},fail,get active(){return screen.isConnected}}
 })()
