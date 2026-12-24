@@ -108,6 +108,113 @@ dialog:has(#wishZoom) h2{margin-bottom:12px;font-size:21px}
 dialog:has(#wishForm){max-height:90dvh;overflow:auto}
 #dlg .removeLamp,dialog .removeLamp{color:#ffb4a0}
 </style>
+<style>
+#dawnBoot{position:fixed;inset:0;z-index:2147483646;display:grid;place-items:center;overflow:hidden;isolation:isolate;text-align:center;background:linear-gradient(#112b32,#365159 33%,#c28b70 56%,#feb979 66%,#4d6262 66.2%,#162f36 83%,#091d23);color:#fff5dd;touch-action:manipulation}
+#dawnBoot:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 66%,#ffe7a9a8,transparent 37%),radial-gradient(ellipse,#08182000 45%,#05182090);z-index:-3}
+#dawnBoot .coast{position:absolute;width:max(100vw,min(124vw,90vh));height:100%;left:50%;transform:translateX(-50%);top:0;z-index:-1;stroke:none}
+#dawnBoot .coast path:not([stroke]){stroke:none}
+#dawnBoot .coast path[stroke]{fill:none}
+#dawnBoot .coast path[stroke="#ffdf9b"]{stroke:#ffdf9b}
+#dawnBoot .coast path[stroke="#eca86e"]{stroke:#eca86e}
+#dawnBoot .coast path[stroke="#263d43"]{stroke:#263d43}
+#dawnBoot .lotus{fill:none;stroke:currentColor}
+@media(max-aspect-ratio:4/5){#dawnBoot .coast{width:136vw}#dawnBoot .coast g,#dawnBoot .coast path[stroke="#eca86e"]{transform:translate(92px,100px) scale(.97,.8)}}
+#dawnBoot .disk{position:absolute;top:61%;left:50%;width:clamp(56px,10vh,110px);aspect-ratio:1;border-radius:50%;background:#fff4c5;box-shadow:0 0 60px 15px #ffe0a382;transform:translate(-50%,-50%);z-index:-2}
+#dawnBoot .heading{position:absolute;top:clamp(22px,15vh,18vh);width:100%;text-shadow:0 2px 24px #0c232963}
+#dawnBoot .lotus{width:clamp(34px,6vh,62px);height:auto;color:#ffda9f}
+#dawnBoot h1{font:600 clamp(32px,min(8.8vw,7.2vh),80px)/1.4 Batang,'AppleMyungjo',serif;letter-spacing:.14em;margin:1.4vh 0;padding-left:.14em;color:inherit}
+#dawnBoot .sub{font-size:clamp(13px,2vh,20px);letter-spacing:.35em;padding-left:.35em;color:#ffe5be}
+#dawnBoot .meter{position:absolute;bottom:max(6vh,env(safe-area-inset-bottom));width:min(78vw,410px);font-size:14px;letter-spacing:.02em}
+#dawnBoot .row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+#dawnBoot b{font:500 22px Georgia,serif;color:#ffdc9b;font-variant-numeric:tabular-nums}
+#dawnBoot .track{margin:12px 0 17px;height:3px;border-radius:3px;background:#fff4}
+#dawnBoot .track div{height:100%;background:#ffda92;box-shadow:0 0 9px #fec77496;transform-origin:left;transform:scaleX(0);transition:transform .18s}
+#dawnBoot button{visibility:hidden;min-width:180px;height:46px;border:none;border-radius:24px;background:#ffdfa6;color:#1e322e;font:700 16px 'Malgun Gothic',sans-serif;letter-spacing:.06em;cursor:pointer}
+#dawnBoot button:enabled{visibility:visible}
+#dawnBoot button:hover{background:#fff0cb}
+@media(max-height:540px){#dawnBoot .heading{top:6vh}#dawnBoot .meter{bottom:max(3vh,env(safe-area-inset-bottom))}#dawnBoot .track{margin:5px 0 9px}#dawnBoot .row{text-shadow:0 1px 4px #061516}#dawnBoot .disk{top:55%}#dawnBoot .coast{height:89%}#dawnBoot{background:linear-gradient(#18343e,#e9ae84 58%,#344f53 59%,#0a1e24 89%)}}
+@media(max-height:540px){#dawnBoot:before{bottom:11%}#dawnBoot .disk{top:52%;width:12vh}}
+</style>
+<section id="dawnBoot" aria-label="게임 시작">
+<div class="disk"></div>
+<svg class="coast" aria-hidden="true" viewBox="0 0 1200 800" preserveAspectRatio="none">
+ <defs><linearGradient id="deepSea" x2="0" y2="1"><stop stop-color="#28444a" stop-opacity=".32"/><stop offset=".57" stop-color="#10282e"/><stop offset="1" stop-color="#0a1e24"/></linearGradient></defs>
+ <path fill="#585861" opacity=".6" d="M0 419L126 430 214 473 284 467 380 492 443 497 477 518 521 528H0ZM1200 433L1080 469 1001 455 934 483 861 482 779 510 701 528H1200Z"/>
+ <path fill="url(#deepSea)" d="M0 528H1200V800H0Z"/>
+ <path fill="none" stroke="#ffdf9b" stroke-width="2" opacity=".8" d="M544 531h106m-82 4h59m-40 5h51m-89 4h67m-54 5h81m-62 5h30m-64 6h84m-57 7h45m-76 6h47m8 0h45m-65 7h42m-70 9h65m-19 7h34"/>
+ <g fill="#1c353b">
+  <path d="M0 399L163 419 235 453 307 459 345 482 404 496 440 541 483 553 502 576 319 594 121 560 0 608ZM1200 458L1107 471 1075 510 978 515 907 540 863 557 827 559 793 590 1200 598Z"/>
+  <path d="M123 343Q143 362 202 337L211 328H298L307 337Q363 362 386 343Q370 374 345 375L343 384H164L161 375Q135 374 123 343ZM174 387H334V462H174Z"/>
+  <path d="M163 376H345V391H163ZM183 330L180 319 192 325H318L329 319 326 331Z"/>
+ </g>
+ <path stroke="#eca86e" stroke-width="3" opacity=".67" d="M203 407v26m7-26v26m7-26v26m28-26v26m7-26v26m7-26v26m28-26v26m7-26v26m7-26v26"/>
+ <path fill="#112931" d="M0 462L103 471 147 500 238 527 267 566 353 568 385 611 439 626 471 661 0 688ZM1200 487L1080 539 1010 533 979 562 934 578 896 615 800 636 775 662 1200 689Z"/>
+ <path stroke="#263d43" fill="none" stroke-width="2" d="M705 377q11 0 15 7q3-8 16-11M754 353q8-1 13 5q4-8 13-8M670 397q6 1 9 5q4-6 10-7"/>
+</svg>
+<div class="heading">
+ <svg class="lotus" aria-hidden="true" viewBox="0 0 60 44" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M30 40Q10 23 30 3Q50 23 30 40ZM30 40Q7 41 9 12Q18 14 22 21M30 40Q53 41 51 12Q42 14 38 21M30 40Q8 46 2 24L10 26M30 40Q52 46 58 24L50 26"/></svg>
+ <h1>해동용궁사</h1><div class="sub">새벽의 소원</div>
+</div>
+<div class="meter"><div class="row"><span role="status">사찰을 불러오는 중</span><b>0%</b></div>
+<div class="track" role="progressbar" aria-label="게임 준비" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+<button type="button" disabled>게임 시작</button></div>
+</section>
+<script>
+const dawn=(()=>{
+ const screen=document.getElementById('dawnBoot'),track=screen.querySelector('.track'),label=screen.querySelector('span'),button=screen.querySelector('button')
+ let total=1,done=0,sealed=false,failed=false,warming=false,timer
+ const reserve=(n=1)=>{total+=n}
+ function show(value,text){
+   screen.querySelector('b').textContent=value+'%'
+   track.setAttribute('aria-valuenow',value)
+   track.firstElementChild.style.transform='scaleX('+value/100+')'
+   if(label.textContent!==text)label.textContent=text
+ }
+ function fail(){
+   if(failed||!screen.isConnected)return
+   failed=true;clearTimeout(timer)
+   label.textContent='불러오지 못했습니다'
+   button.textContent='다시 시도';button.onclick=()=>location.reload();button.disabled=false
+ }
+ function watch(){clearTimeout(timer);timer=setTimeout(fail,90000)}
+ function update(){
+   if(!sealed||failed||warming)return
+   watch()
+   const value=Math.floor(done*100/total)
+   show(value,done===total-1?'첫 장면을 준비하는 중':'사찰과 법당을 불러오는 중')
+   if(done!==total-1)return
+   warming=true
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+     if(failed)return
+     try{
+       if(!window.sceneReady||!window.coastReady||!window.rigDone||!window.temple||!window.budai||!sanctuary.ready)throw Error('Incomplete scene')
+       move(0);hud();animateCoast(performance.now());gpu.render(world,cam)
+       if(gpu.getContext().isContextLost())throw Error('WebGL context lost')
+       clearTimeout(timer);show(100,'산책 준비 완료')
+       button.onclick=()=>{
+         if(failed)return
+         window.removeEventListener('error',fail)
+         window.removeEventListener('unhandledrejection',fail)
+         document.removeEventListener('keydown',lock,true)
+         screen.remove();last=performance.now();requestAnimationFrame(frame)
+       }
+       button.disabled=false
+     }catch(e){console.error(e);fail()}
+   }))
+ }
+ function lock(e){
+   if(e.key==='Tab'){e.preventDefault();if(!button.disabled)button.focus()}
+   if(e.target!==button)e.preventDefault()
+   e.stopImmediatePropagation()
+ }
+ document.addEventListener('keydown',lock,true)
+ window.addEventListener('error',fail)
+ window.addEventListener('unhandledrejection',fail)
+ watch()
+ return {reserve,complete(){done++;update()},seal(){sealed=true;update()},fail,get active(){return screen.isConnected}}
+})()
+</script>
+
 <header><button id=brand onclick="go(0)"></button><button id=log onclick="journal()"></button><button class=round id=sound title="소리 켜기" onclick="waves()"></button><button class=round id=full title="전체 화면" onclick="fullscreen()"></button></header>
 <div id=notice role=status></div><footer></footer><nav></nav><dialog></dialog>
 <script>/*The MIT License
@@ -3990,6 +4097,7 @@ function hallEffect(key){
   src.connect(hallLevel);src.start()
 }
 function unlockSound(e){
+ if(dawn.active&&e.target.closest?.('#dawnBoot button:enabled')==null)return
   if(e.target.closest?.('#sound')||!window.AudioContext)return
   if(!audio)waves(false)
   else if(playing&&audio.state!=='running')audio.resume()
@@ -4102,7 +4210,7 @@ async function takeModel(url){
  return bytes
 }
 function assetError(e){
- console.error(e);msg('모델을 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.')
+ dawn.fail();console.error(e)
 }
 const phone=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches
 document.documentElement.classList.toggle('phone',phone)
@@ -4145,7 +4253,13 @@ const pi=Math.PI,cos=Math.cos,sin=Math.sin,abs=Math.abs
 function surface(geo,frag){let mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{t:{value:0}},vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'varying vec3 p;uniform float t;void main(){vec3 d=normalize(p-cameraPosition);vec3 l=normalize(vec3(1.,.106,-.27));'+frag+'}'});let m=new T.Mesh(geo,mat);world.add(m);return m}
 // Coastal daylight and water
 const dayLight={value:1},seconds={value:0}, shoreMaps=new T.TextureLoader()
-function repeatMap(src,srgb=false){const m=shoreMaps.load(src);m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=Math.min(8,gpu.capabilities.getMaxAnisotropy());if(srgb)m.colorSpace=T.SRGBColorSpace;return m}
+// 텍스처는 이미지 디코딩 후, 모델은 장면에 배치한 후에만 진행률에 반영한다.
+T.DefaultLoadingManager.onError=()=>dawn.fail()
+function sceneTexture(url,onLoad){
+ dawn.reserve()
+ return shoreMaps.load(url,texture=>{if(onLoad)onLoad(texture);dawn.complete()},undefined,assetError)
+}
+function repeatMap(src,srgb=false){const m=sceneTexture(src);m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=Math.min(8,gpu.capabilities.getMaxAnisotropy());if(srgb)m.colorSpace=T.SRGBColorSpace;return m}
 const horizon={value:repeatMap('assets/1331530298351d7a.webp')}
 const waveLib=`
 uniform float time;
@@ -4573,13 +4687,13 @@ root.traverse(o=>{
   m.emissiveMap=m.map;m.emissive.setHex(0xffffff);m.emissiveIntensity=backup?.95:0.82
   if(!backup){m.metalness=0;m.roughness=.83}
 })
-world.add(root);gpu.shadowMap.needsUpdate=true;window.temple=root
+world.add(root);gpu.shadowMap.needsUpdate=true;window.temple=root;dawn.complete()
 },err=>{
   assetError(err)
 
 })
 }
-takeModel(daeungData).then(b=>loadDaeung(b.buffer)).catch(assetError)
+dawn.reserve();takeModel(daeungData).then(b=>loadDaeung(b.buffer)).catch(assetError)
 function rail(x,z,n,dir){
 for(let j=0;j<=n;j++){let X=x+(dir?j:0),Z=z+(dir?0:j)
 box(X,.51,Z,.23,1.02,.23,stone);orb(X,1.1,Z,.29,.3,.29,stone)
@@ -5035,7 +5149,7 @@ g.setAttribute('position',new T.Float32BufferAttribute(Float32Array.from(q,(v,i)
 const N=new Int8Array(b,n*6,n*4),m=new Float32Array(n*3);for(let i=0;i<n;i++)for(let c=0;c<3;c++)m[3*i+c]=N[4*i+c]/127
 g.setAttribute('normal',new T.Float32BufferAttribute(m,3));g.setAttribute('uv',new T.Float32BufferAttribute(Float32Array.from(new Uint16Array(b,n*10,n*2),v=>v/65535),2))
 g.setIndex(Array.from(new Uint16Array(b,n*14,o.t)))
-const map=new T.TextureLoader().load(o.img);map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;o.d=o.img=null
+const map=sceneTexture(o.img);map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;o.d=o.img=null
 return {g,map}}
 const paperLamp=unpackModel(tripoLantern),LAMP=.55,ROOF=.98
 const lampMaterial=(color,glow,power)=>new T.MeshStandardMaterial({map:paperLamp.map,emissiveMap:paperLamp.map,color,emissive:glow,emissiveIntensity:power,roughness:.85,metalness:0})
@@ -5116,6 +5230,7 @@ const roof=roofTiles();roof.scale.setScalar(ROOF)
 for(let m of [frame,roof,bars,feet]){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;rack.add(m)}
 rack.position.set(0,.01,-2);return rack}
 async function installScene(){
+dawn.reserve(rawModels.filter(Boolean).length+1)
 loadedAssets[12]=buildRack();world.add(loadedAssets[12]);gpu.shadowMap.needsUpdate=true
 preloadModels([rawModels[13],rawModels[0]])
 for(let i of [13,0,1,2,3,4,5,6,7,8,9,10,11]){
@@ -5288,23 +5403,24 @@ profile.push(heights.length?heights.sort((a,b)=>a-b)[Math.floor(heights.length/2
 window.rawProfile=profile
 deckProfile=profile.map((v,j)=>Math.max(0,Math.min(j*.075,(100-j)*.075,profile.slice(Math.max(0,j-3),j+4).reduce((a,b)=>a+b,0)/Math.min(7,j+4,104-j))))
 }
-world.add(group);loadedAssets[i]=group;gpu.shadowMap.needsUpdate=true
+world.add(group);loadedAssets[i]=group;gpu.shadowMap.needsUpdate=true;dawn.complete()
 await new Promise(r=>setTimeout(r,8))
 }
-window.sceneReady=true
+window.sceneReady=true;dawn.complete()
 }
-installScene().catch(e=>{console.error(e);msg('모델 로딩에 실패했습니다. 새로고침해 주세요.')})
+installScene().catch(assetError)
 
 const natureRaw={"Basin":"assets/51666118bbfa8eac.glb","Cliff":"assets/243d9d1289b32bd0.glb","Pine":"assets/c10823c14e85fef9.glb","Rail":"assets/84cfcd7df5f563c9.glb","Rock":"assets/06cce95a2e06a36e.glb","Turtle":"assets/d5d9a07fac205479.glb"}
 let natureCount=0,coinBasin
 async function loadNature(){
 let models={}
+dawn.reserve(Object.values(natureRaw).filter(Boolean).length+1)
 preloadModels(Object.values(natureRaw))
 for(let name of ['Basin','Turtle','Rail','Rock','Cliff','Pine']){
 if(!natureRaw[name])continue
 let b=await takeModel(natureRaw[name])
 natureRaw[name]=null
-let root=(await new HallLoader().setMeshoptDecoder(window.decoder).parseAsync(b.buffer,'')).scene
+let root=(await new HallLoader().setMeshoptDecoder(window.decoder).parseAsync(b.buffer,'')).scene;dawn.complete()
 if(name==='Turtle'){
 root.rotation.set(.31,0,.335)
 root.traverse(o=>{
@@ -5411,9 +5527,9 @@ boulder(-10.56,-.81,3.61,2.47,3.43,1.85,-.38)
 boulder(-11.5,.54,.29,2.62,4.2,2.18)
 boulder(-11.85,.23,3.76,2.65,4.35,2.2)
 boulder(-9.29,-.64,3.55,1.77,1.34,1.58)
-gpu.shadowMap.needsUpdate=true;lastMirror=-1;window.coastReady=true
+gpu.shadowMap.needsUpdate=true;lastMirror=-1;window.coastReady=true;dawn.complete()
 }
-loadNature().catch(e=>console.error(e))
+loadNature().catch(assetError)
 
 
 function attach(parent,g,m,x=0,y=0,z=0){let mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);parent.add(mesh);return mesh}
@@ -5436,11 +5552,13 @@ return (y,z)=>{let [r,c]=at(y,z),r0=Math.floor(r),c0=Math.floor(c),u=r-r0,w=c-c0
 return (low[k]*(1-w)+low[k+1]*w)*(1-u)+(low[k+nz]*(1-w)+low[k+nz+1]*w)*u}}
 async function fitHands(){
 let raw={"Pinch":"assets/a183f20533dbc96e.glb","Cup":"","Prayer":"assets/e02356cf0e7c2d8c.glb"}
-for(const [name,pose,turn,size] of [
+const poses=[
 ['Pinch','coin',3,.177],
 ['Prayer','open',0,.232],
 ['Prayer','flat',0,.264],
-['Prayer','prayer',0,.264]]){
+['Prayer','prayer',0,.264]]
+dawn.reserve(poses.filter(([name])=>raw[name]).length+1)
+for(const [name,pose,turn,size] of poses){
 if(!raw[name])continue
 let gltf=await new HallLoader().setMeshoptDecoder(window.decoder).parseAsync((await modelBytes(raw[name])).buffer,'')
 let root=gltf.scene;root.rotation.y=turn*pi/2;root.updateMatrixWorld(true)
@@ -5521,13 +5639,13 @@ if(pose==='coin'){
 let mesh=attach(group,g,mat);morphMeshes.push(mesh)
 })
 right.add(group);let mirror=group.clone();left.add(mirror)
-activeHands[pose]=[group,mirror];group.visible=mirror.visible=false
+activeHands[pose]=[group,mirror];group.visible=mirror.visible=false;dawn.complete()
 }
 for(const url of Object.values(raw))modelRequests.delete(url)
-window.rigDone=true
+window.rigDone=true;dawn.complete()
 }
 function soften(key,u){for(let g of activeHands[key]||[])for(let mesh of g.children)if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=u}
-fitHands().catch(e=>console.error(e))
+fitHands().catch(assetError)
 
 
 function makeCoin(){
@@ -5852,10 +5970,10 @@ async function buildShrine(){
     }})
     altar.add(root)
     const mini=root.clone();mini.scale.multiplyScalar(.073);mini.position.set(-.19,.667+(root.position.y-.82)*.073,0);chest.add(mini)
-    gpu.shadowMap.needsUpdate=true;window.budai=root
-  },err=>{console.error(err);msg('포대화상을 불러오지 못했습니다')})
+    gpu.shadowMap.needsUpdate=true;window.budai=root;dawn.complete()
+  },assetError)
 }
-buildShrine().catch(assetError)
+dawn.reserve();buildShrine().catch(assetError)
 function enterShrine(m){
   if(!window.budai){msg('포대화상을 불러오는 중입니다');return}
   startPlay(m)
@@ -6158,7 +6276,7 @@ const sanctuary=(()=>{
  root.position.set(X,Y,Z);world.add(root);root.add(room);room.visible=false
  const panel=new T.PlaneGeometry(),cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,16,10)
  const images=["assets/99d34445942a5c43.webp","assets/0b3dc75d5222d28c.webp","assets/bf3d8c1b9d0abf6f.webp","assets/d8ee29ae84b5efc0.webp"].map(s=>{
-   const tex=new T.TextureLoader().load(s,loaded=>{for(const f of loaded.userData.finish)f()})
+   const tex=sceneTexture(s,loaded=>{for(const f of loaded.userData.finish)f()})
    tex.userData.finish=[];return tex
  })
  function basic(color){return new T.MeshBasicMaterial({color,side:T.DoubleSide})}
@@ -6207,7 +6325,7 @@ const sanctuary=(()=>{
  const bronze=gilt.clone();bronze.color.setHex(0xb28254);bronze.roughness=.31
  // 문짝과 외벽이 함께 쓰는 정면 기준 좌표. 문턱은 로컬 y=0이다.
  const facade=new T.Group();root.add(facade)
- const references=["assets/0d600b1aa8fd56f1.webp","assets/528d3e1c09c275c7.webp","assets/53f5871a956b23b6.webp"].map(src=>new T.TextureLoader().load(src))
+ const references=["assets/0d600b1aa8fd56f1.webp","assets/528d3e1c09c275c7.webp","assets/53f5871a956b23b6.webp"].map(src=>sceneTexture(src))
  function detail(i,x,y,w,h,tint=0xffffff){
    const tex=references[i].clone()
    tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8
@@ -6521,6 +6639,7 @@ Vase:'assets/6a7c981ae96e8bcf.glb',
  }
  async function loadRoom(){
    preloadModels(Object.entries(packedShrine).filter(([name])=>!shrineModels.has(name)).map(([,url])=>url))
+   dawn.reserve(Object.keys(packedShrine).length+1)
    for(const [name,encoded] of Object.entries(packedShrine)){
      if(shrineModels.has(name))continue
      const bytes=await takeModel(encoded)
@@ -6574,11 +6693,11 @@ Vase:'assets/6a7c981ae96e8bcf.glb',
      })
      const group=new T.Group();group.add(model)
      group.scale.set(1/size.x,1/size.y,1/size.z)
-     shrineModels.set(name,group)
+     shrineModels.set(name,group);dawn.complete()
    }
    furnish()
    room.updateMatrixWorld(true)
-   ready=true
+   ready=true;dawn.complete()
    return shrineModels.size
  }
  function place(parent,name,x,y,z,w,h,d,angle=0){
@@ -6959,7 +7078,7 @@ $('#leaveDrum').onclick=leaveDrum
 
 
 window.walkReset=()=>{if(mode)playExit();clearKeys();exitMouse()}
-go(0);requestAnimationFrame(frame)
+go(0);sanctuary.prepare();dawn.seal()
 
 
 </script><!-- Poly Haven CC0: Stone Floor by Dimitrios Savva https://polyhaven.com/a/stone_floor | Umhlanga Sunrise https://polyhaven.com/a/umhlanga_sunrise --></html>
