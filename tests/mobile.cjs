@@ -47,7 +47,19 @@ async function test(browser) {
 
   await start()
   assert.ok(await page.evaluate(() => detailObjects.some(o => o.level > 0)))
+  await page.evaluate(() => {
+    window.camTrace = []
+    const sample = () => {
+      camTrace.push([mode, cam.position.x])
+      if (mode !== 1) requestAnimationFrame(sample)
+    }
+    requestAnimationFrame(sample)
+  })
   await visit(1)
+  // 걸어온 시점과 동전 던지기 시점이 끊기지 않고 이어져야 한다.
+  const [walking, tossing] = await page.evaluate(() => camTrace.slice(-2))
+  assert.deepEqual([walking[0], tossing[0]], [0, 1])
+  assert.ok(Math.abs(tossing[1] - walking[1]) < .05, '동전 미션 도착 시 카메라가 순간이동함')
   // 점수를 직접 바꾸지 않고 화면의 금빛 구간에서 버튼 클릭을 자동화한다.
   for (let i = 1; i <= 3; i++) {
     await wait(() => {
@@ -57,7 +69,12 @@ async function test(browser) {
     })
     await wait(i => c === i && !shot, i)
   }
-  await check(1)
+  await check(1, false)
+  // 다시 도전으로 성공 횟수를 되돌려도 완료 기록은 남아야 한다.
+  await wait(() => action.textContent === '다시 도전')
+  await tap('#action')
+  assert.deepEqual(await page.evaluate(() => [c, done()[1], count()]), [0, true, 1])
+  await tap('#backWalk')
   await visit(2)
   await tap('#action')
   const wish = '우리 가족 모두 건강하길'
@@ -87,6 +104,13 @@ async function test(browser) {
   await page.setViewportSize(portrait)
   await visit(5)
   const { x, y, w } = await page.evaluate(() => ({ x: rub.x, y: rub.y, w: rub.w }))
+  // 이벤트마다 1px 미만으로 천천히 문질러도 진행도가 쌓여야 한다.
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  for (let i = 1; i <= 120; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + .4 * i, y }] })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  assert.ok(await page.evaluate(() => elapsed[5] > 0), '느린 문지르기가 기록되지 않음')
   for (let i = 0; i <= 64; i++) {
     await cdp.send('Input.dispatchTouchEvent', {
       type: i === 0 ? 'touchStart' : i === 64 ? 'touchEnd' : 'touchMove',
