@@ -46,6 +46,7 @@ async function test(browser) {
   }
 
   await start()
+  assert.ok(await page.evaluate(() => detailObjects.some(o => o.level > 0)))
   await visit(1)
   // 점수를 직접 바꾸지 않고 화면의 금빛 구간에서 버튼 클릭을 자동화한다.
   for (let i = 1; i <= 3; i++) {
@@ -116,6 +117,7 @@ async function test(browser) {
     await page.waitForTimeout(600)
   }
   await check(9, false)
+  assert.equal(await page.evaluate(() => count()), 9)
   await tap('#leaveDrum')
   await wait(() => !sanctuary.busy)
   await tap('#turnHall')
@@ -125,11 +127,12 @@ async function test(browser) {
   assert.ok(await page.evaluate(() => sutra.paused && chantLevel.gain.value === 0))
   await page.setViewportSize(portrait)
   await start()
-  assert.equal(await page.evaluate(() => count()), 9)
-  assert.equal(await page.evaluate(() => mokCount), 5)
+  assert.equal(await page.evaluate(() => count()), 0)
+  assert.equal(await page.evaluate(() => mokCount), 0)
+  assert.equal(await page.evaluate(() => localStorage.getItem('FPS-temple:progress:v3')), null)
   assert.equal(await page.evaluate(w => wishes.includes(w), wish), true)
   assert.deepEqual(errors, [])
-  console.log('재방문 후 9/9 및 소원 보존 확인')
+  console.log('재방문 후 0/9 및 소원 보존 확인')
 }
 
 async function main() {
