@@ -5648,10 +5648,10 @@ let palm=pose==='prayer'?palmSurface(a):null,shade=palm?new Float32Array(a.count
 for(let i=0;i<a.count;i++){
 let x=a.getX(i),y=a.getY(i),z=a.getZ(i)
 // 손바닥과 손가락을 유지하고 원본 모델의 손목 끝만 짧게 정리한다.
-const wrist=pose==='coin'?-.30:-.195
+const wrist=pose==='coin'?-.30:-.205
 if(pose==='prayer'){
   const gap=x-palm(y,z)
-  const contact=.5*(gap+Math.sqrt(gap*gap+.00015))
+  const contact=.5*(gap+Math.sqrt(gap*gap+.000025))
   const dark=.54+.46*ease(.002,.048,contact)
   a.setX(i,contact+.003)
   shade.set([dark,dark,dark],3*i)
@@ -5665,8 +5665,8 @@ if(pose==='open'){
 if(y<wrist){
   const d=wrist-y,end=ease(wrist,-.5,y)
   const cx=pose==='coin'?.20:pose==='prayer'?.082:0
-  const taper=1-.18*end-.12*end**4
-  a.setXYZ(i,cx+(a.getX(i)-cx)*taper,wrist-d/(1+10*d),a.getZ(i)*taper)
+  const taper=1-.53*end
+  a.setXYZ(i,cx+(a.getX(i)-cx)*taper,wrist-d/(1+7*d),a.getZ(i)*taper)
 }
 if(pose==='coin'){
 let thumb=ease(.06,.31,z)*ease(.04,.37,y)
@@ -5680,21 +5680,39 @@ blend.set([.028*high,.066*high,.128*high],3*i)
 g.morphAttributes.position=[new T.BufferAttribute(blend,3)];g.morphTargetsRelative=true;g.scale(size,size,size)
 let attr=g.morphAttributes.position[0];for(let j=0;j<attr.count;j++){attr.setXYZ(j,blend[j*3]*size,blend[j*3+1]*size,blend[j*3+2]*size)}
 // UV 경계에 겹쳐 있는 정점은 같은 방향으로 빛을 받게 한다.
-const original=g.attributes.normal,sums=new Map(),ids=[]
-g.deleteAttribute('normal')
-g.computeVertexNormals()
-const normals=g.attributes.normal
+const sums=new Map(),ids=[]
+// 같은 위치의 UV 분할 정점에 면적 가중 법선을 공유하고 동작 끝의 법선도 보간한다.
 for(let j=0;j<a.count;j++){
-  const id=[a.getX(j),a.getY(j),a.getZ(j)].map(v=>Math.round(v*1e6)).join('/')
-  ids.push(id)
-  if(!sums.has(id))sums.set(id,V())
-  sums.get(id).add(V().fromBufferAttribute(normals,j))
+  const key=[a.getX(j),a.getY(j),a.getZ(j)].map(v=>Math.round(v*1e6)).join('/')
+  if(!sums.has(key))sums.set(key,V())
+  ids.push(sums.get(key))
 }
-for(let j=0;j<a.count;j++){
-  const v=sums.get(ids[j]).clone().normalize()
-  const weight=.18+(pose==='open'?.13:.55)*ease(-.24,-.09,a.getY(j)/size)
-  v.lerp(V().fromBufferAttribute(original,j),weight).normalize()
-  normals.setXYZ(j,v.x,v.y,v.z)
+function smoothNormals(position){
+ const n=new T.BufferAttribute(new Float32Array(position.count*3),3)
+ for(const sum of sums.values())sum.set(0,0,0)
+ const p=V(),q=V(),r=V(),idx=g.index.array
+ for(let i=0;i<idx.length;i+=3){
+   const u=idx[i],v=idx[i+1],w=idx[i+2]
+   p.fromBufferAttribute(position,u)
+   q.fromBufferAttribute(position,v).sub(p)
+   r.fromBufferAttribute(position,w).sub(p)
+   q.cross(r)
+   ids[u].add(q);ids[v].add(q);ids[w].add(q)
+ }
+ for(const sum of sums.values())sum.normalize()
+ ids.forEach((v,i)=>n.setXYZ(i,v.x,v.y,v.z))
+ return n
+}
+const normals=smoothNormals(a)
+g.setAttribute('normal',normals)
+if(pose==='coin'||pose==='open'){
+ const extended=a.clone()
+ for(let i=0;i<blend.length;i++)extended.array[i]+=blend[i]
+ const delta=smoothNormals(extended)
+ for(let i=0;i<delta.array.length;i++)delta.array[i]-=normals.array[i]
+ g.morphAttributes.normal=[delta]
+}else{
+ delete g.morphAttributes.position
 }
 g.computeBoundingSphere()
 if(shade)g.setAttribute('color',new T.BufferAttribute(shade,3))
@@ -5702,16 +5720,25 @@ const mat=o.material.clone()
 mat.vertexColors=!!shade
 mat.color.setRGB(1.32,1.28,1.24)
 mat.metalness=0;mat.roughness=.73;mat.map.anisotropy=8
-mat.emissiveMap=mat.map;mat.emissive.setHex(0xffeadd);mat.emissiveIntensity=.27
+mat.emissive.setHex(0xffeadd);mat.emissiveIntensity=.24
 mat.side=T.FrontSide
-if(pose==='coin'){
-  mat.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      float pale=smoothstep(.23,.52,diffuseColor.b)*(1.-smoothstep(.05,.38,diffuseColor.r-diffuseColor.b));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.56,.255,.142),pale);
-    `)
-  }
+// 손가락 UV 경계에 남은 밝은 무채색을 피부색으로 보정한다. 발광에도 동일한 색을 사용한다.
+mat.customProgramCacheKey=()=>pose==='coin'?'hand-grip':'hand-open'
+mat.onBeforeCompile=shader=>{
+ const grip=pose==='coin'
+ if(grip){
+   shader.vertexShader='varying float foldMask;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     foldMask=1.-smoothstep(.015,.055,position.y);
+   `)
+   shader.fragmentShader='varying float foldMask;\n'+shader.fragmentShader
+ }
+ shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   float pale=1.-smoothstep(.46,.73,(diffuseColor.r-diffuseColor.b)/max(diffuseColor.r,.001));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.45,.28)*clamp(diffuseColor.r,.08,.46),pale);
+   ${grip?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.123,.073),.94*foldMask);':''}
+ `).replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=diffuseColor.rgb;')
 }
 let mesh=attach(group,g,mat);morphMeshes.push(mesh)
 })
@@ -5721,7 +5748,7 @@ activeHands[pose]=[group,mirror];group.visible=mirror.visible=false;dawn.complet
 for(const url of Object.values(raw))modelRequests.delete(url)
 window.rigDone=true;dawn.complete()
 }
-function soften(key,u){for(let g of activeHands[key]||[])for(let mesh of g.children)if(mesh.morphTargetInfluences)mesh.morphTargetInfluences[0]=u}
+function soften(key,u){for(let g of activeHands[key]||[])for(let mesh of g.children)if(mesh.morphTargetInfluences?.length)mesh.morphTargetInfluences[0]=u}
 fitHands().catch(assetError)
 
 
@@ -6335,7 +6362,7 @@ if(phase==='praying'){
 let h=Math.max(0,(t-wishTime)*.001),lift=ease(0,1.43,h)-ease(3.92,5.32,h),join=ease(.42,1.61,h)-ease(3.54,4.96,h),bow=ease(1.65,2.43,h)-ease(2.69,3.58,h)
 cam.rotation.x=-.023-.09*bow
 for(let [arm,sign] of [[right,1],[left,-1]]){
-arm.position.set(sign*(-.0014+.17*(1-join)),-.128-.0022*(sign<0)-.46*(1-lift)-.025*bow+.002*sin(4*h),-.372-.04*bow)
+arm.position.set(sign*(-.00135+.17*(1-join)),-.128-.0022*(sign<0)-.46*(1-lift)-.025*bow+.002*sin(4*h),-.372-.04*bow)
 arm.rotation.set(-.36+.014*(sign<0)-.18*(1-lift),sign*.28*(1-join),sign*.3*(1-join))
 }
 if(h>=5.33){hands.visible=false;phase='rise';msg('소원이 이루어지길 기원합니다');action.hidden=false;action.textContent='다시 감상'}
@@ -6358,6 +6385,21 @@ const sanctuary=(()=>{
    tex.userData.finish=[];return tex
  })
  function basic(color){return new T.MeshBasicMaterial({color,side:T.DoubleSide})}
+ // 각 파일의 좌우 두 폭을 같은 GPU 텍스처로 공유한다.
+ const paintings=['assets/taenghwa-altar.webp','assets/taenghwa-side.webp'].map(url=>{
+   const tex=sceneTexture(url,loaded=>warmMap(loaded))
+   tex.colorSpace=T.SRGBColorSpace
+   tex.anisotropy=Math.min(8,gpu.capabilities.getMaxAnisotropy())
+   return tex
+ })
+ function taenghwa(parent,atlas,side,x,y,z,w,h,angle=0){
+   const geometry=panel.clone(),uv=geometry.attributes.uv
+   // 경계 너머의 이웃 그림이 보이지 않도록 양 끝에 여백을 남긴다.
+   for(let i=0;i<uv.count;i++)uv.setX(i,(side<0?0:.5)+.002+.496*uv.getX(i))
+   const art=attach(parent,geometry,new T.MeshBasicMaterial({map:paintings[atlas],color:0xcdb697}),x,y,z)
+   art.name='Taenghwa-'+atlas+'-'+side
+   art.scale.set(w,h,1);art.rotation.y=angle
+ }
  function surface(i,x,y,w,h,tint=0xffffff){
    const a=images[i].clone();a.colorSpace=T.SRGBColorSpace;a.anisotropy=4
    a.repeat.set(w/1344,h/756);a.offset.set(x/1344,1-(y+h)/756)
@@ -6580,7 +6622,7 @@ const sanctuary=(()=>{
      block(room,timber,s*(W-.065),1.42,z-.37,.11,2.84,.086)
    }
    block(room,oak,s*3.178,1.57,-3.68,.085,1.85,1.61)
-   card(room,s<0?surface(2,572,150,174,281):surface(3,317,254,271,176),s*3.09,1.57,-3.68,1.41,1.68,-s*pi/2)
+   taenghwa(room,1,s,s*3.09,1.57,-3.68,1.41,1.68,-s*pi/2)
    block(room,pattern,s*3.19,2.69,-2.55,.29,.32,D)
  }
  block(root,slabStone,0,.009,0,2.27,.054,.31)
@@ -6642,7 +6684,7 @@ const sanctuary=(()=>{
  // 불상 사진 대신 금색 광배와 불화를 삼존불 뒤에 배치한다.
  block(A,lacquer,0,1.58,-4.987,3.45,2.12,.024)
  for(const s of [-1,1]){
-   card(A,surface(1,s<0?307:869,304,165,145),s*2.3,1.614,-4.907,1.31,1.508)
+   taenghwa(A,0,s,s*2.3,1.614,-4.907,1.31,1.508)
  }
  for(const i of [-1,0,1]){
    const x=i*1.02,y=i?1.81:1.941
@@ -6940,9 +6982,14 @@ function beat(){
  if(task!=='drum'||hitAt>=0||returnAt>=0||$('#beatDrum').disabled)return
  hitAt=performance.now();played=false
 }
+// 세로 화면에서도 양손이 보이도록 앉고 일어서는 동안 같은 경로로 시점을 조절한다.
+function drumCamera(f){
+ const narrow=ease(.78,.39,cam.aspect)
+ camera(px+.016*narrow*f,Y+1.405-.432*f,pz+(.32*narrow-.135)*f,0,-.37-(.298-.23*narrow)*f)
+}
 function drumTick(t,h){
  const f=ease(0,.78,h)
- camera(px,Y+1.405-.432*f,pz-.135*f,0,-.37-.298*f)
+ drumCamera(f)
  const back=returnAt<0?0:Math.max(0,(t-returnAt)*.001)
  const lift=ease(.79,1.48,h)*(1-ease(0,.75,back))
  const reach=ease(.23,.8,h)*(1-ease(.76,1.28,back))
@@ -7007,7 +7054,7 @@ $('#leaveDrum').onclick=leaveDrum
  }
  function prepareHands(pose){
     hands.visible=true;lamp3.visible=lucky.visible=false
-    hands.position.set(0,0,0);hands.scale.setScalar(Math.min(1,cam.aspect/1.1));hands.rotation.set(0,0,0)
+    hands.position.set(0,0,0);hands.scale.setScalar(pose==='coin'?1:Math.min(1,cam.aspect/1.1));hands.rotation.set(0,0,0)
     for(const [arm,s] of [[right,1],[left,-1]]){
       arm.visible=true;arm.pose(pose);arm.scale.set(s,1,1)
     }
@@ -7137,7 +7184,7 @@ $('#leaveDrum').onclick=leaveDrum
      const lift=ease(0,1.13,h)-ease(3.72,4.87,h),join=ease(.22,1.26,h)-ease(3.54,4.69,h),bow=ease(1.4,2.27,h)-ease(2.61,3.56,h)
      camera(px,Y+1.405-.48*lift-.245*bow,pz,yaw,.13*lift-.49*bow)
      for(const [arm,s] of [[right,1],[left,-1]]){
-       arm.position.set(s*(-.0014+.17*(1-join)),-.128-.46*(1-lift),-.372-.035*bow)
+       arm.position.set(s*(-.00135+.17*(1-join)),-.128-.46*(1-lift),-.372-.035*bow)
        arm.rotation.set(-.36-.18*(1-lift),s*.28*(1-join),s*.3*(1-join))
      }
      if(h>4.9){hallBow=true;update();finish();chime(528);msg('평안한 하루가 되기를 기원합니다')}
@@ -7167,7 +7214,7 @@ $('#leaveDrum').onclick=leaveDrum
      drumTick(t,h)
    }else if(task==='stand'){
      const f=1-ease(0,.68,h)
-     camera(px,Y+1.405-.432*f,pz-.135*f,0,-.37-.298*f)
+     drumCamera(f)
      if(!f)finish()
    }else if(inside){
      if(!dlg.open){
