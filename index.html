@@ -60,7 +60,7 @@ body[data-mode="5"] #land:active{cursor:grabbing}
 #walk .wp[hidden],body[data-mode] #walk .wp,#hint[hidden]{display:none!important}
 #walk #map{width:clamp(140px,15vw,188px);border-radius:26%;box-shadow:0 3px 18px #0005}
 @media(max-width:600px){#walk #map{width:126px;bottom:12px}#hint{bottom:162px;max-width:92%;width:max-content}#walk .wp{width:32px;height:32px}}
-html.phone #walk{--mapSize:clamp(166px,min(49vw,46dvh),202px)}
+html.phone #walk{--mapSize:clamp(100px,min(30vw,26vh),152px);--mapSize:clamp(100px,min(30vw,26dvh),152px)}
 html.phone #walk #map{width:var(--mapSize);right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));z-index:2}
 html.phone #walk .wp,html.phone #map{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 html.phone #walk .wp{width:44px;height:44px}
@@ -70,7 +70,7 @@ html.phone #missionTip{font-size:15px;box-shadow:0 4px 14px #0009}
 html.phone #wishForm input{font-size:16px}
 html.phone #walk #hint{min-height:42px}
 @media(max-width:620px){html.phone #walk #hint{bottom:calc(var(--mapSize) + max(12px,env(safe-area-inset-bottom)) + 12px);max-width:92vw}}
-@media(orientation:landscape) and (max-height:500px){html.phone #walk{--mapSize:clamp(150px,43dvh,180px)}html.phone #walk #hint{max-width:42vw}}
+@media(orientation:landscape) and (max-height:500px){html.phone #walk #hint{max-width:42vw}}
 
 </style>
 <div id=walk hidden><canvas id=land></canvas><div id=cross></div><canvas width=480 height=480 id=map></canvas><div id=toolbar><button onclick="helpWalk()">조작법</button></div><button id=hint></button></div>
@@ -5048,8 +5048,10 @@ window.addEventListener('resize',hideMissionTip)
 document.addEventListener('pointerdown',hideMissionTip,true)
 document.addEventListener('keydown',e=>{if(e.key!=='Tab')hideMissionTip()})
 function mapPoint(e){
-  const r=map.getBoundingClientRect(),x=((e.clientX-r.left)*240/r.width-120)/7.8,z=((e.clientY-r.top)*240/r.height-120)/7.8
-  let closest=-1,d=phone?3.25:2.63
+  const r=map.getBoundingClientRect()
+  const x=((e.clientX-r.left-map.clientLeft)*240/map.clientWidth-120)/7.8
+  const z=((e.clientY-r.top-map.clientTop)*240/map.clientHeight-120)/7.8
+  let closest=-1,d=phone?Math.max(3.25,12*240/(7.8*map.clientWidth)):2.63
   if(Math.abs(x+6)<.62&&z>=-1.5&&z<=5.5)return {closest:-1,x:-6,z}
   marks.forEach(([u,v],i)=>{const dist=Math.hypot(x-u,z-v);if(dist<d){closest=i;d=dist}})
   return {closest,x,z}
@@ -5126,7 +5128,7 @@ function drawmap(){
     const highlighted=journey?.m===i+1||hoveredMission===i+1
     g.strokeStyle=highlighted?'white':'#53351d';g.lineWidth=highlighted?.39:.14
     g.beginPath();g.arc(x,z,phone?2.31:1.66,0,7);g.fill();g.stroke()
-    g.fillStyle='#281b12';g.font=phone?'bold 3.1px sans-serif':'bold 2.23px sans-serif';g.textAlign='center';g.fillText(i+1,x,z+(phone?1.08:.78))
+    g.fillStyle='#281b12';g.font=phone?'bold 3.45px sans-serif':'bold 2.23px sans-serif';g.textAlign='center';g.fillText(i+1,x,z+(phone?1.21:.78))
   })
   g.translate(px,pz);g.rotate(yaw);g.fillStyle='#fff';g.strokeStyle='#182423';g.lineWidth=.25;g.beginPath();g.moveTo(0,-1.44);g.lineTo(.94,1.12);g.lineTo(0,.65);g.lineTo(-.94,1.12);g.closePath();g.fill();g.stroke();g.restore()
 }
