@@ -163,6 +163,7 @@ dialog:has(#wishForm){max-height:90dvh;overflow:auto}
 const dawn=(()=>{
  const screen=document.getElementById('dawnBoot'),track=screen.querySelector('.track'),label=screen.querySelector('span'),button=screen.querySelector('button')
  let total=1,done=0,sealed=false,failed=false,warming=false,timer
+ let fetched=0,files=0
  const reserve=(n=1)=>{total+=n}
  function show(value,text){
    screen.querySelector('b').textContent=value+'%'
@@ -180,8 +181,9 @@ const dawn=(()=>{
  function update(){
    if(!sealed||failed||warming)return
    watch()
-   const value=Math.floor(done*100/total)
-   show(value,done===total-1?'첫 장면을 준비하는 중':'사찰과 법당을 불러오는 중')
+   const value=Math.floor(98*(done+fetched)/(total+files-1))
+   const stage=done===total-1?'첫 장면을 준비하는 중':fetched<files?'모델 불러오는 중 · '+fetched+' / '+files:'사찰과 법당을 배치하는 중'
+   show(value,stage)
    if(done!==total-1)return
    warming=true
    requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -217,7 +219,7 @@ const dawn=(()=>{
  window.addEventListener('error',fail)
  window.addEventListener('unhandledrejection',fail)
  watch()
- return {reserve,complete(){done++;update()},seal(){sealed=true;update()},fail,get active(){return screen.isConnected}}
+ return {reserve,models(n){files+=n},fetched(){fetched++;update()},complete(){done++;update()},seal(){sealed=true;update()},fail,get active(){return screen.isConnected}}
 })()
 </script>
 
@@ -4190,6 +4192,12 @@ go(0)
 
 // 같은 파일은 한 번만 내려받는다. 해시가 바뀐 파일만 새로 요청한다.
 const modelRequests=new Map()
+// 파일 전송 완료와 3D 장면 배치 완료를 따로 표시한다. 실패 후 재요청도 한 번만 센다.
+const pendingModels=new Set()
+function registerModels(urls){
+ for(const url of urls)if(url&&!pendingModels.has(url)){pendingModels.add(url);dawn.models(1)}
+}
+
 function modelBytes(url){
  if(!modelRequests.has(url))modelRequests.set(url,(async()=>{
    for(let attempt=0;;attempt++){
@@ -4198,6 +4206,7 @@ function modelBytes(url){
      if(!response.ok)throw Error('model '+response.status)
      const bytes=new Uint8Array(await response.arrayBuffer())
      if(bytes[0]!==103||bytes[1]!==108)throw Error('invalid model')
+     if(pendingModels.delete(url))dawn.fetched()
      return bytes
     }catch(e){
      if(attempt>=1){modelRequests.delete(url);throw e}
@@ -4704,7 +4713,7 @@ world.add(root);gpu.shadowMap.needsUpdate=true;window.temple=root;dawn.complete(
 
 })
 }
-dawn.reserve();takeModel(daeungData).then(b=>loadDaeung(b.buffer)).catch(assetError)
+registerModels([daeungData]);dawn.reserve();takeModel(daeungData).then(b=>loadDaeung(b.buffer)).catch(assetError)
 function rail(x,z,n,dir){
 for(let j=0;j<=n;j++){let X=x+(dir?j:0),Z=z+(dir?0:j)
 box(X,.51,Z,.23,1.02,.23,stone);orb(X,1.1,Z,.29,.3,.29,stone)
@@ -4955,6 +4964,7 @@ cam.position.set(px+1.24*(mode===1?1:journey?.m===1?ease(0,1,1-Math.hypot(px+6,p
 cam.rotation.set(pitch,-yaw,0,'YXZ');cam.updateMatrixWorld()
 }
 function hud(){
+const mapBounds=phone?map.getBoundingClientRect():null,completed=done()
 targets[2].z=4-1.39*Math.min(11,Math.max(0,Math.round((4-pz)/1.39)))
 near=-1;aim=-1;let best=99,focus=99
 for(let i=0;i<targets.length;i++){
@@ -4972,7 +4982,7 @@ if(on){
   const x=Math.max(23,Math.min(innerWidth-23,innerWidth*(.5+p.x*.5)))
   let y=Math.max(106,Math.min(innerHeight-56,innerHeight*(.5-p.y*.5)))
   if(phone){
-    const r=map.getBoundingClientRect(),limit=r.width&&x>r.left-26?r.top-13:innerHeight-34
+    const r=mapBounds,limit=r.width&&x>r.left-26?r.top-13:innerHeight-34
     y=Math.min(y,limit)
     const occupied=v=>pins.slice(0,i).some(o=>!o.hidden&&Math.hypot(x-parseFloat(o.style.left),v-parseFloat(o.style.top))<46)
     if(occupied(y)){
@@ -4981,7 +4991,7 @@ if(on){
       else {el.hidden=true;continue}
     }
   }else for(const other of pins.slice(0,i))if(!other.hidden&&Math.abs(x-parseFloat(other.style.left))<39&&Math.abs(y-parseFloat(other.style.top))<42)y=parseFloat(other.style.top)+46
-  el.style.left=x+'px';el.style.top=y+'px';el.classList.toggle('complete',done()[i+1])
+  el.style.left=x+'px';el.style.top=y+'px';el.classList.toggle('complete',completed[i+1])
 }}
 if(ready(4)&&Math.cos(yaw-Math.atan2(bx-px,pz-bz))>.83)near=4
 hint.hidden=!journey
@@ -5065,7 +5075,13 @@ map.onclick=e=>{
   if(closest>=0)visitMission(closest+1)
   else walkTo(x,z)
 }
+// 위치, 경로, 완료 상태가 그대로면 미니맵의 기존 캔버스를 유지한다.
+let mapState='',lastRoute=null
 function drawmap(){
+  const completed=done()
+  const state=[px,pz,yaw,route.length,journey?.m,hoveredMission,completed.reduce((bits,v,i)=>v?bits|(1<<i):bits,0)].join('|')
+  if(lastRoute===route&&mapState===state)return
+  lastRoute=route;mapState=state
   const g=mc;g.clearRect(0,0,480,480);g.save();g.scale(2,2);g.translate(120,120);g.scale(7.8,7.8)
   g.fillStyle='#e6d4a633';g.fillRect(-11,-14,22,27)
   g.fillStyle='#619ea9';g.fillRect(-10,-1,8,6);g.fillRect(11,-14,5,27)
@@ -5076,7 +5092,7 @@ function drawmap(){
     g.strokeStyle='#ffe9ad';g.lineWidth=.22;g.setLineDash([.39,.31])
     g.beginPath();g.moveTo(px,pz);for(const [a,b] of route)g.lineTo(a,b);g.stroke();g.setLineDash([])
   }
-  const completed=done()
+
   marks.forEach(([x,z],i)=>{
     g.fillStyle=completed[i+1]?'#88e3b8':i>5?'#fff1cc':'#ffd18a'
     const highlighted=journey?.m===i+1||hoveredMission===i+1
@@ -5091,7 +5107,7 @@ function frame(t){requestAnimationFrame(frame);if(phone&&!mobileFrame(t))return;
 swimKoi(t)
 if(!sanctuary.tick(t,dt)){
 if(!mode||mode===3)move(dt)
-if(!mode)hud();else if(mode===3){drawmap();counter()}else handMotion(t)
+if(!mode)hud();else if(mode===3){drawmap()}else handMotion(t)
 }
 mixWater()
 let show=hands.visible;hands.visible=false;animateCoast(t);hands.visible=show;sanctuary.render()}
@@ -5243,10 +5259,12 @@ rack.position.set(0,.01,-2);return rack}
 async function installScene(){
 dawn.reserve(rawModels.filter(Boolean).length+1)
 loadedAssets[12]=buildRack();world.add(loadedAssets[12]);gpu.shadowMap.needsUpdate=true
-preloadModels(rawModels)
+registerModels(rawModels)
+preloadModels([rawModels[13],...rawModels.slice(0,4)])
 for(let i of [13,0,1,2,3,4,5,6,7,8,9,10,11]){
 if(!rawModels[i])continue
 let bytes=await takeModel(rawModels[i]);rawModels[i]=null
+if(i<8)preloadModels([rawModels[i+4]])
 
 let model=(await new HallLoader().setMeshoptDecoder(window.decoder).parseAsync(bytes.buffer,'')).scene
 if(i===6)model.traverse(o=>{
@@ -5429,6 +5447,7 @@ let natureCount=0,coinBasin
 async function loadNature(){
 let models={}
 dawn.reserve(Object.values(natureRaw).filter(Boolean).length+1)
+registerModels(Object.values(natureRaw))
 preloadModels(Object.values(natureRaw))
 for(let name of ['Basin','Turtle','Rail','Rock','Cliff','Pine']){
 if(!natureRaw[name])continue
@@ -5573,6 +5592,7 @@ const poses=[
 ['Prayer','flat',0,.264],
 ['Prayer','prayer',0,.264]]
 const handSources=new Map()
+registerModels(Object.values(raw));preloadModels(Object.values(raw))
 dawn.reserve(poses.filter(([name])=>raw[name]).length+1)
 for(const [name,pose,turn,size] of poses){
 if(!raw[name])continue
@@ -5976,6 +5996,7 @@ async function buildShrine(){
     attach(y===.668?chest:altar,new T.PlaneGeometry(w,d),shade,x,y,z).rotation.x=-pi/2
   }
   const encoded='assets/690c19a1b9b81bdb.glb'
+  registerModels([encoded])
   const bytes=await takeModel(encoded)
   new HallLoader().setMeshoptDecoder(window.decoder).parse(bytes.buffer,'',model=>{
     const root=model.scene;root.rotation.y=-pi/2
@@ -6656,11 +6677,14 @@ Vase:'assets/6a7c981ae96e8bcf.glb',
    return shrineReady
  }
  async function loadRoom(){
-   preloadModels(Object.entries(packedShrine).filter(([name])=>!shrineModels.has(name)).map(([,url])=>url))
+   const entries=Object.entries(packedShrine).filter(([name])=>!shrineModels.has(name))
+   registerModels(entries.map(([,url])=>url))
+   preloadModels(entries.slice(0,5).map(([,url])=>url))
    dawn.reserve(Object.keys(packedShrine).length+1)
-   for(const [name,encoded] of Object.entries(packedShrine)){
-     if(shrineModels.has(name))continue
+   for(const [index,[name,encoded]] of entries.entries()){
+
      const bytes=await takeModel(encoded)
+     if(entries[index+5])preloadModels([entries[index+5][1]])
      const gltf=await new HallLoader().setMeshoptDecoder(window.decoder).parseAsync(bytes.buffer,'')
      const model=gltf.scene
      model.rotation.y=({Beam:0,Frame:0,Moktak:0,Mallet:0}[name]??-1)*pi/2
