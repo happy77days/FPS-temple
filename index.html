@@ -3990,7 +3990,7 @@ function restoreWalk(){
     if(Array.isArray(record.found))found=[...new Set(record.found.filter(i=>Number.isInteger(i)&&i>=0&&i<12))]
     sun=record.sun===true;blessed=record.blessed===true;offered=record.offered===true
     hallBow=record.hallBow===true;hallIncense=record.hallIncense===true
-    mokCount=Number.isInteger(record.mokCount)?Math.max(0,Math.min(3,record.mokCount)):0
+    mokCount=Number.isInteger(record.mokCount)?Math.max(0,record.mokCount):0
     for(const id of [4,5,6]){
       const ms=record.elapsed?.[id]
       if(Number.isFinite(ms)&&ms>0&&ms<duration[id])elapsed[id]=ms
@@ -4016,7 +4016,7 @@ function rememberTime(id,ms){
 function saveOnLeave(){if(lastSave)saveWalk()}
 window.addEventListener('pagehide',saveOnLeave)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveOnLeave()})
-const done=()=>[false,coinDone||c>=3,lanternDone,found.length==12,sun,blessed,offered,hallBow,hallIncense,mokCount===3],count=()=>done().filter(Boolean).length
+const done=()=>[false,coinDone||c>=3,lanternDone,found.length==12,sun,blessed,offered,hallBow,hallIncense,mokCount>0],count=()=>done().filter(Boolean).length
 function update(){
 saveWalk()
 window.syncBowlCoins?.()
@@ -4034,7 +4034,7 @@ function openAtlas(){exitMouse();clearKeys();book()}function book(){modal('십�
 
 function journal(){
   if(window.walkReset)walkReset()
-  const partial=[c+'/3','미완료',found.length+'/12',...[4,5,6].map(i=>elapsed[i]?'진행 중 '+Math.floor(100*elapsed[i]/duration[i])+'%':'미완료'),'미완료','미완료',mokCount+'/3']
+  const partial=[c+'/3','미완료',found.length+'/12',...[4,5,6].map(i=>elapsed[i]?'진행 중 '+Math.floor(100*elapsed[i]/duration[i])+'%':'미완료'),'미완료','미완료',mokCount+'회']
   const rows=names.slice(1).map((name,i)=>{
     const status=i===0&&coinDone&&c<3?'완료 · 재도전 '+c+'/3':done()[i+1]?'완료':partial[i]
     return btn((i+1)+'　'+name+'<b>'+status+'　›</b>','visitMission('+(i+1)+')','trip')
@@ -4059,6 +4059,7 @@ function initHallAudio(){
   hallLevel=audio.createGain();hallLevel.connect(audio.destination)
   chantLevel=audio.createGain();chantLevel.gain.value=quietHall?1:0;chantLevel.connect(hallLevel)
   for(const [key,encoded] of Object.entries(hallPCM)){
+    if(key==='prayer')continue
     const bytes=atob(encoded),buf=audio.createBuffer(1,bytes.length/2,24000)
     const samples=buf.getChannelData(0)
     for(let i=0;i<samples.length;i++){
@@ -4067,7 +4068,18 @@ function initHallAudio(){
     }
     hallBuffers[key]=buf
   }
-  if(hallBuffers.prayer)playPrayer(hallBuffers.prayer)
+  // 첫 사용자 입력에서 미디어 재생 권한을 확보하고 실내에서만 재생한다.
+  sutra=new Audio('assets/cheonsugyeong.mp3')
+  sutra.loop=true
+  const level=audio.createGain();level.gain.value=.34
+  audio.createMediaElementSource(sutra).connect(level).connect(chantLevel)
+  playSutra()
+}
+let sutra
+function playSutra(){
+  if(!sutra||recitation)return
+  sutra.play().then(()=>{if(!quietHall||recitation||!playing)sutra.pause()})
+    .catch(e=>{if(e.name!=='AbortError')console.warn('천수경 재생 대기',e)})
 }
 let recitation
 function pickPrayer(){
@@ -4087,6 +4099,7 @@ function pickPrayer(){
   input.click()
 }
 function playPrayer(buffer,volume=1){
+  sutra.pause()
   if(recitation){recitation.stop();recitation.disconnect()}
   recitation=audio.createBufferSource()
   recitation.buffer=buffer;recitation.loop=true
@@ -4109,6 +4122,7 @@ function unlockSound(e){
   if(e.target.closest?.('#sound')||!window.AudioContext)return
   if(!audio)waves(false)
   else if(playing&&audio.state!=='running')audio.resume()
+  if(playing&&quietHall&&sutra?.paused&&!recitation)playSutra()
 }
 for(const type of ['pointerdown','touchend','keydown','click'])document.addEventListener(type,unlockSound,true)
 let coastLevel,fallLevel,quietHall=false,lastMix=-1
@@ -4171,7 +4185,13 @@ function setHallMix(silent){
  const now=audio.currentTime
  chantLevel.gain.cancelScheduledValues(now)
  chantLevel.gain.setValueAtTime(chantLevel.gain.value,now)
- chantLevel.gain.linearRampToValueAtTime(silent?1:0,now+(silent?.85:.28))
+ if(silent){
+   if(playing)playSutra()
+   chantLevel.gain.linearRampToValueAtTime(1,now+.6)
+ }else{
+   chantLevel.gain.setValueAtTime(0,now)
+   sutra.pause()
+ }
  gain.gain.cancelScheduledValues(now)
  gain.gain.setValueAtTime(gain.gain.value,now)
  gain.gain.linearRampToValueAtTime(silent?0:1,now+(silent?.12:.54))
@@ -4180,7 +4200,7 @@ function setHallMix(silent){
 function waves(notify=true){
  if(!audio)makeWaterAudio()
  playing=!playing
- if(playing){audio.resume();lastMix=-1;mixWater()}else audio.suspend()
+ if(playing){audio.resume();if(quietHall)playSutra();lastMix=-1;mixWater()}else{sutra.pause();audio.suspend()}
  $('#sound').innerHTML=icon(playing?8:6)
  $('#sound').title=playing?'소리 끄기':'소리 켜기'
  if(notify)msg(playing?'소리 켜짐':'소리 꺼짐')
@@ -6865,54 +6885,82 @@ Vase:'assets/6a7c981ae96e8bcf.glb',
    mallet.rotation.x=pi/2
    mallet.position.z=-.02125
    shade(incense,-.387,.450,.024,.32,.23,.76)
+   drumShadow=incense.children.at(-1)
+   drumHome=moktak.position.clone()
+   drumRest=moktak.quaternion.clone()
  }
 
  let swing=1,inside=false,task='',since=0,origin,closeAt=0,angle=0,startAngle=0,incenseTime=0
  let openingCue=false,closingCue=false
  let hallGoal=0
-let moktak,hitAt=-1,played=false
-const striker=new T.Group()
+// 향상 좌표계에서 양손의 접점과 악기를 함께 움직인다.
+let moktak,drumShadow,drumHome,drumRest,hitAt=-1,played=false,returnAt=-1
+const striker=new T.Group(),stickHome=V(-.118,.471,.223)
 incense.add(striker)
-striker.visible=false
-striker.position.set(-.133,.707,.359)
+striker.position.copy(stickHome)
+striker.rotation.z=pi/2
+const stickRest=striker.quaternion.clone()
 const drumUI=document.createElement('div')
 drumUI.id='drumUI';drumUI.hidden=true
-drumUI.innerHTML='<span></span><button id="beatDrum">목탁 치기</button><button id="leaveDrum">일어서기</button>'
+drumUI.innerHTML='<span></span><button id="beatDrum">목탁 치기</button><button id="leaveDrum">내려놓기</button>'
 $('#walk').append(drumUI)
 function drumLabel(){
- drumUI.firstChild.textContent='목탁 '+mokCount+' / 3'
- $('#beatDrum').textContent=mokCount===3?'다시 치기':'목탁 치기'
+ drumUI.firstChild.textContent=mokCount+'회'
 }
 function drumStart(){
  begin('drum')
  pitch=-.37;yaw=0
- drumUI.hidden=false;striker.visible=true
- hitAt=-1;drumLabel()
+ prepareHands('coin');soften('coin',0)
+ hands.scale.setScalar(1)
+ drumUI.hidden=false
+ hitAt=returnAt=-1;drumLabel()
+ $('#beatDrum').disabled=true
+ $('#leaveDrum').disabled=false
 }
 function beat(){
- if(task!=='drum'||hitAt>=0)return
- if(mokCount===3)mokCount=0
+ if(task!=='drum'||hitAt>=0||returnAt>=0||$('#beatDrum').disabled)return
  hitAt=performance.now();played=false
- drumLabel()
 }
 function drumTick(t,h){
  const f=ease(0,.78,h)
  camera(px,Y+1.405-.432*f,pz-.135*f,0,-.37-.298*f)
+ const back=returnAt<0?0:Math.max(0,(t-returnAt)*.001)
+ const lift=ease(.79,1.48,h)*(1-ease(0,.75,back))
+ const reach=ease(.23,.8,h)*(1-ease(.76,1.28,back))
  const u=hitAt<0?0:Math.max(0,(t-hitAt)*.001)
  const strike=ease(.075,.184,u)-ease(.184,.49,u)
- const lift=ease(0,.075,u)-ease(.075,.184,u)
- const dir=V(-.18,.036+.058*lift-.126*strike,-.318).normalize()
- striker.quaternion.setFromUnitVectors(V(0,1,0),dir)
+ const wind=ease(0,.075,u)-ease(.075,.184,u)
+ const recoil=.009*(ease(.18,.23,u)-ease(.23,.43,u))
+ const sway=.004*sin(h*2)*lift
+ moktak.position.copy(drumHome).lerp(V(-.431,.601,.135),lift)
+ moktak.position.y+=sway-recoil
+ moktak.quaternion.copy(drumRest)
+ moktak.rotateX(-.12*lift)
+ drumShadow.material.opacity=.76-.64*lift
+ striker.position.copy(stickHome).lerp(V(-.202,.742+sway,.298),lift)
+ striker.position.y+=.081*sin(pi*lift)+.025*wind-.03*strike
+ const tip=V(-.181,.125+.099*wind-.126*strike,-.317).normalize()
+ striker.quaternion.copy(stickRest).slerp(new T.Quaternion().setFromUnitVectors(V(0,1,0),tip),lift)
+ function grip(arm,point,side,tilt){
+   const target=hands.worldToLocal(incense.localToWorld(point))
+   arm.rotation.set(-.26+tilt,side*.24,-side*.24)
+   arm.position.set(side*.235,-.53,-.32)
+   arm.position.lerp(target,reach).sub(V(-side*.074,.071,.037).applyQuaternion(arm.quaternion))
+ }
+ grip(left,moktak.position.clone().add(V(-.107,.104,.021)),-1,-.1*lift)
+ grip(right,striker.position.clone().add(V(0,.084,0).applyQuaternion(striker.quaternion)),1,.18*wind-.3*strike)
+ hands.visible=reach>0
  if(hitAt>=0&&u>=.184&&!played){
    played=true;mokCount++;update();drumLabel();hallEffect('mok')
-   if(mokCount===3)msg('목탁 세 번 · 수행을 마쳤습니다')
  }
  if(u>=.49)hitAt=-1
+ $('#beatDrum').disabled=h<1.48||returnAt>=0
+ if(back>=1.28){drumUI.hidden=true;hands.visible=false;begin('stand')}
 }
 function leaveDrum(){
- if(task!=='drum')return
- drumUI.hidden=true;striker.visible=false;hitAt=-1
- begin('stand')
+ if(task!=='drum'||returnAt>=0)return
+ returnAt=Math.max(performance.now(),since+1480,hitAt+490)
+ $('#beatDrum').disabled=$('#leaveDrum').disabled=true
 }
 $('#beatDrum').onclick=beat
 $('#leaveDrum').onclick=leaveDrum
@@ -7109,8 +7157,8 @@ $('#leaveDrum').onclick=leaveDrum
      }
    }
    leaves[0].rotation.y=swing*angle*1.48;leaves[1].rotation.y=-swing*angle*1.48
-   const underCeiling=inside||(task==='door'&&cam.position.z<Z)
-   setHallMix(inside||(task==='door'&&cam.position.z<Z+.36))
+   const underCeiling=task==='door'?cam.position.z<Z:inside
+   setHallMix(underCeiling)
    outsideRoof.visible=!underCeiling
    if(window.temple)window.temple.visible=!underCeiling
    return inside||!!task

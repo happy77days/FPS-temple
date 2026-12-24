@@ -22,7 +22,7 @@
 | 화면과 성능 | `frame`, `mobileFrame`, `size`, `hud`, `drawmap` | 모바일에서는 초당 최대 30프레임을 목표로 렌더링 해상도를 조정합니다. 미니맵 변경이 없으면 이전 그림을 그대로 사용합니다. |
 | 야외 체험 | `startPlay`, `playClick`, `handMotion`, `fitHands` | 미션 상태와 손동작, 소품 위치 및 판정을 관리합니다. |
 | 법당 | `sanctuary.prepare`, `loadRoom`, `sanctuary.tick`, `sanctuary.render` | 내부를 미리 준비하고 계단, 문, 체험 동작을 처리합니다. 모바일에서 문이 닫힌 동안 야외 장면을 생략합니다. |
-| 소리 | `mixWater`, `setHallMix`, `hallEffect`, `pickPrayer` | 위치와 방향에 따른 물소리, 문과 목탁 효과음, 사용자가 선택한 실내 음원을 처리합니다. 선택한 음원은 현재 실행에만 적용됩니다. |
+| 소리 | `mixWater`, `setHallMix`, `hallEffect`, `pickPrayer` | 위치와 방향에 따른 물소리, 문과 목탁 효과음, 법당 안에서만 반복되는 천수경(assets/cheonsugyeong.mp3)을 처리합니다. 직접 다른 파일을 선택하면 해당 음원은 현재 실행에만 적용됩니다. |
 | 기록 | `done`, `count`, `update`, `saveWalk`, `restoreWalk` | 미션별 완료 여부와 진행도를 산책 기록에 반영하고 브라우저에 저장합니다. |
 
 ## 미션별 완료 기준
@@ -37,7 +37,7 @@
 | 6 | 복전함 공양하기 | 가상 동전 넣기 동작 완료 | `giveCoin`, `offered` |
 | 7 | 법당 합장하기 | 법당에서 합장 동작 완료 | `pray`, `hallBow` |
 | 8 | 향 올리기 | 향로에 향 한 자루 꽂기 | `light`, `hallIncense` |
-| 9 | 목탁 치기 | 목탁채로 3회 타격 | `beat`, `drumTick`, `mokCount` |
+| 9 | 목탁 치기 | 첫 타격으로 완료, 횟수 제한 없이 계속 친 뒤 내려놓기 | `beat`, `drumTick`, `mokCount` |
 
 ## 진행률과 저장 방식
 
