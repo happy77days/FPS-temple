@@ -188,7 +188,12 @@ const dawn=(()=>{
      if(failed)return
      try{
        if(!window.sceneReady||!window.coastReady||!window.rigDone||!window.temple||!window.budai||!sanctuary.ready)throw Error('Incomplete scene')
-       move(0);hud();animateCoast(performance.now());gpu.render(world,cam)
+       move(0);hud();animateCoast(performance.now())
+       // 반사와 그림자 렌더링 다음 프레임에 본 장면을 그려 진행 표시를 갱신한다.
+       show(99,'첫 장면을 그리는 중')
+       requestAnimationFrame(()=>{
+        if(failed)return
+        gpu.render(world,cam)
        if(gpu.getContext().isContextLost())throw Error('WebGL context lost')
        clearTimeout(timer);show(100,'산책 준비 완료')
        button.onclick=()=>{
@@ -199,6 +204,7 @@ const dawn=(()=>{
          screen.remove();last=performance.now();requestAnimationFrame(frame)
        }
        button.disabled=false
+       })
      }catch(e){console.error(e);fail()}
    }))
  }
@@ -4253,11 +4259,15 @@ const pi=Math.PI,cos=Math.cos,sin=Math.sin,abs=Math.abs
 function surface(geo,frag){let mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{t:{value:0}},vertexShader:'varying vec3 p;void main(){vec4 w=modelMatrix*vec4(position,1.);p=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:'varying vec3 p;uniform float t;void main(){vec3 d=normalize(p-cameraPosition);vec3 l=normalize(vec3(1.,.106,-.27));'+frag+'}'});let m=new T.Mesh(geo,mat);world.add(m);return m}
 // Coastal daylight and water
 const dayLight={value:1},seconds={value:0}, shoreMaps=new T.TextureLoader()
+// 모바일에서는 준비된 텍스처를 미리 전송해 마지막 프레임의 작업을 분산한다.
+function warmMap(map){
+ if(phone&&map?.image&&gpu.initTexture)gpu.initTexture(map)
+}
 // 텍스처는 이미지 디코딩 후, 모델은 장면에 배치한 후에만 진행률에 반영한다.
 T.DefaultLoadingManager.onError=()=>dawn.fail()
 function sceneTexture(url,onLoad){
  dawn.reserve()
- return shoreMaps.load(url,texture=>{if(onLoad)onLoad(texture);dawn.complete()},undefined,assetError)
+ return shoreMaps.load(url,texture=>{if(onLoad)onLoad(texture);else warmMap(texture);dawn.complete()},undefined,assetError)
 }
 function repeatMap(src,srgb=false){const m=sceneTexture(src);m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=Math.min(8,gpu.capabilities.getMaxAnisotropy());if(srgb)m.colorSpace=T.SRGBColorSpace;return m}
 const horizon={value:repeatMap('assets/1331530298351d7a.webp')}
@@ -4687,6 +4697,7 @@ root.traverse(o=>{
   m.emissiveMap=m.map;m.emissive.setHex(0xffffff);m.emissiveIntensity=backup?.95:0.82
   if(!backup){m.metalness=0;m.roughness=.83}
 })
+root.traverse(o=>{if(o.isMesh)warmMap(o.material.map)})
 world.add(root);gpu.shadowMap.needsUpdate=true;window.temple=root;dawn.complete()
 },err=>{
   assetError(err)
@@ -5083,7 +5094,7 @@ if(!mode||mode===3)move(dt)
 if(!mode)hud();else if(mode===3){drawmap();counter()}else handMotion(t)
 }
 mixWater()
-let show=hands.visible;hands.visible=false;animateCoast(t);hands.visible=show;gpu.render(world,cam)}
+let show=hands.visible;hands.visible=false;animateCoast(t);hands.visible=show;sanctuary.render()}
 function look(dx,dy){if(sanctuary.busy||mode&&mode!==3)return;yaw+=dx*.004;pitch=Math.min(1.39,Math.max(-1.39,pitch-dy*.004))}
 land.onpointerdown=e=>{if(mode===5){rubPointer(e,true);return}if(locked()||e.button!==0)return;land.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,n:0}}
 land.onpointermove=e=>{if(mode===5){rubPointer(e,false);return}if(locked()||!drag||drag.id!==e.pointerId)return
@@ -5232,11 +5243,11 @@ rack.position.set(0,.01,-2);return rack}
 async function installScene(){
 dawn.reserve(rawModels.filter(Boolean).length+1)
 loadedAssets[12]=buildRack();world.add(loadedAssets[12]);gpu.shadowMap.needsUpdate=true
-preloadModels([rawModels[13],rawModels[0]])
+preloadModels(rawModels)
 for(let i of [13,0,1,2,3,4,5,6,7,8,9,10,11]){
 if(!rawModels[i])continue
 let bytes=await takeModel(rawModels[i]);rawModels[i]=null
-if(i<11)preloadModels([rawModels[i+1],rawModels[i+2]])
+
 let model=(await new HallLoader().setMeshoptDecoder(window.decoder).parseAsync(bytes.buffer,'')).scene
 if(i===6)model.traverse(o=>{
 if(!o.isMesh||!o.geometry.index)return
@@ -5395,14 +5406,17 @@ course(1.30,1.28,.20,top-.20)
 }else{
 group.scale.set(3.08/sz.x,2.24/sz.y,7.1/sz.z);group.position.set(-6,-1.02,2)
 group.updateMatrixWorld(true)
-let cast=new T.Raycaster(),profile=[]
-for(let j=0;j<=100;j++){
-let heights=[]
-for(let x of [-.24,0,.24]){cast.set(V(-6+x,4,-1.5+j*.07),V(0,-1,0));let hit=cast.intersectObject(group,true)[0];if(hit)heights.push(hit.point.y)}
-profile.push(heights.length?heights.sort((a,b)=>a-b)[Math.floor(heights.length/2)]:0)}
-window.rawProfile=profile
+// 98e88a676884b3fc.glb 돌다리 중앙 3개 지점에서 7cm 간격으로 측정한 보행 높이(m).
+// 다리 메시나 배치가 바뀌면 높이를 다시 측정한다.
+const profile=[0.19696,0.217587,0.238099,0.258307,0.278266,0.298259,0.317905,0.337287,0.356197,0.375187,0.394014,0.413788,0.431636,0.448812,0.462605,0.474815,0.487518,0.500868,0.513798,0.525692,0.537693,0.550089,0.56221,0.574331,0.582942,0.591172,0.59911,0.60711,0.615264,0.622803,0.628901,0.634414,0.639821,0.645161,0.65037,0.655351,0.659701,0.662083,0.663906,0.665583,0.667275,0.669146,0.671008,0.672848,0.674493,0.676169,0.6769,0.674944,0.672833,0.670771,0.668739,0.666456,0.664052,0.661528,0.658931,0.656252,0.651229,0.64487,0.638483,0.631885,0.625556,0.618927,0.612123,0.605317,0.598781,0.590819,0.581932,0.573158,0.563633,0.554168,0.54471,0.534745,0.524188,0.513125,0.500695,0.486646,0.472512,0.458449,0.44353,0.429252,0.412967,0.395922,0.378873,0.361301,0.342549,0.324362,0.306477,0.288192,0.269136,0.250871,0.232164,0.21342,0.193766,0.173455,0.151334,0.128755,0.106643,0.084452,0.062429,0.040629,0.017464]
+
+
+
+
+
 deckProfile=profile.map((v,j)=>Math.max(0,Math.min(j*.075,(100-j)*.075,profile.slice(Math.max(0,j-3),j+4).reduce((a,b)=>a+b,0)/Math.min(7,j+4,104-j))))
 }
+group.traverse(o=>{if(o.isMesh)warmMap(o.material.map)})
 world.add(group);loadedAssets[i]=group;gpu.shadowMap.needsUpdate=true;dawn.complete()
 await new Promise(r=>setTimeout(r,8))
 }
@@ -5450,6 +5464,7 @@ else{stoneFinish(a,.8);a.side=T.DoubleSide}
 if(name==='Basin')a.color.setHex(0xc3c9d0)
 if(name==='Cliff')a.color.setHex(0xd8cfc5)
 if(name==='Rail')a.color.setHex(0xeae4da)
+warmMap(a.map)
 }})
 if(name==='Pine')pineSprays(root,m,mid,sz)
 models[name]=m;natureCount++
@@ -5557,10 +5572,12 @@ const poses=[
 ['Prayer','open',0,.232],
 ['Prayer','flat',0,.264],
 ['Prayer','prayer',0,.264]]
+const handSources=new Map()
 dawn.reserve(poses.filter(([name])=>raw[name]).length+1)
 for(const [name,pose,turn,size] of poses){
 if(!raw[name])continue
-let gltf=await new HallLoader().setMeshoptDecoder(window.decoder).parseAsync((await modelBytes(raw[name])).buffer,'')
+if(!handSources.has(name))handSources.set(name,await new HallLoader().setMeshoptDecoder(window.decoder).parseAsync((await modelBytes(raw[name])).buffer,''))
+const gltf=handSources.get(name)
 let root=gltf.scene;root.rotation.y=turn*pi/2;root.updateMatrixWorld(true)
 let bb=new T.Box3().setFromObject(root),mid=bb.getCenter(V(0,0,0)),dim=bb.getSize(V(0,0,0)),f=1/Math.max(dim.x,dim.y,dim.z)
 let group=new T.Group();group.name=pose;let morphMeshes=[]
@@ -5621,7 +5638,7 @@ for(let j=0;j<a.count;j++){
 }
 g.computeBoundingSphere()
 if(shade)g.setAttribute('color',new T.BufferAttribute(shade,3))
-const mat=o.material
+const mat=o.material.clone()
 mat.vertexColors=!!shade
 mat.color.setRGB(1.32,1.28,1.24)
 mat.metalness=0;mat.roughness=.73;mat.map.anisotropy=8
@@ -5970,6 +5987,7 @@ async function buildShrine(){
     }})
     altar.add(root)
     const mini=root.clone();mini.scale.multiplyScalar(.073);mini.position.set(-.19,.667+(root.position.y-.82)*.073,0);chest.add(mini)
+    root.traverse(o=>{if(o.isMesh)warmMap(o.material.map)})
     gpu.shadowMap.needsUpdate=true;window.budai=root;dawn.complete()
   },assetError)
 }
@@ -7073,7 +7091,20 @@ $('#leaveDrum').onclick=leaveDrum
    if(window.temple)window.temple.visible=!underCeiling
    return inside||!!task
  }
- return {leaveDrum,arrive,prepare,get ready(){return ready},get failed(){return failed},get shrineReady(){return prepare()},tick,click,cross,doorArea,get active(){return inside||!!task},get busy(){return !!task},get angle(){return angle},get task(){return task}}
+ // 닫힌 법당 안에서만 외부 물체를 생략한다. 문이 열릴 때는 즉시 전체 장면을 복구한다.
+ const outdoors=[]
+ function render(){
+   if(!phone||!inside||angle>0||task==='door'){gpu.render(world,cam);return}
+   for(const item of world.children){
+     if(item===root||item===cam||item.isLight||!item.visible)continue
+     outdoors.push(item);item.visible=false
+   }
+   try{gpu.render(world,cam)}finally{
+     for(const item of outdoors)item.visible=true
+     outdoors.length=0
+   }
+ }
+ return {render,leaveDrum,arrive,prepare,get ready(){return ready},get failed(){return failed},get shrineReady(){return prepare()},tick,click,cross,doorArea,get active(){return inside||!!task},get busy(){return !!task},get angle(){return angle},get task(){return task}}
 })()
 
 
