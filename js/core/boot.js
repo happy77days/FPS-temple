@@ -42,6 +42,8 @@ const dawn=(()=>{
        requestAnimationFrame(()=>{
         if(failed)return
         gpu.render(world,cam)
+        // 미션 도중 화면이 멈추지 않도록 나중에 쓸 셰이더를 지금 만들어 둔다 (main.js).
+        try{prepareShaders()}catch(e){console.warn(e)}
        if(gpu.getContext().isContextLost())throw Error('WebGL context lost')
        clearTimeout(timer);show(100,'산책 준비 완료')
        button.onclick=()=>{

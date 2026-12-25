@@ -113,7 +113,8 @@ if(phone&&quietHall&&sanctuary.angle===0){lastMirror=-1;return}
 let dir=cam.getWorldDirection(new T.Vector3())
 let shift=mirroredAt.distanceTo(cam.position)>.08||mirroredDirection.distanceTo(dir)>.038
 if(lastMirror<0||t-lastMirror>(phone?(shift?[360,250,170][quality]:3000):shift?100:1900)){
-rcam.copy(cam);rcam.position.y=-cam.position.y;rcam.up.set(0,-1,0);let v=dir.clone();v.y=-v.y;rcam.lookAt(v.add(rcam.position));rcam.updateMatrixWorld()
+// copy 의 둘째 인자 false: 카메라에 붙은 손 모델까지 복사하지 않는다. 빼면 반사를 갱신할 때마다 손 복사본이 rcam 에 쌓인다.
+rcam.copy(cam,false);rcam.position.y=-cam.position.y;rcam.up.set(0,-1,0);let v=dir.clone();v.y=-v.y;rcam.lookAt(v.add(rcam.position));rcam.updateMatrixWorld()
 reflMatrix.multiplyMatrices(rcam.projectionMatrix,rcam.matrixWorldInverse)
 for(let m of [...paving,pool,bed,sea,koiSchool])m.visible=false
 gpu.setRenderTarget(reflectTarget);gpu.render(world,rcam);gpu.setRenderTarget(null)
