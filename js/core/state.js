@@ -19,7 +19,7 @@ const paths=[
 'M3 9H7L12 5V19L7 15H3ZM16 10L21 15M21 10L16 15',
 'M4 9V4H9M15 4H20V9M4 15V20H9M15 20H20V15',
 'M3 9H7L12 5V19L7 15H3ZM16 9Q19 12 16 15M19 6Q25 12 19 18','M5 15a7 7 0 1 1 14 0a7 7 0 0 1-14 0M12 15l9-12']
-const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden=true><path d="'+paths[i]+'"/></svg>', names=['사찰 전경','동전 던지기','연등 달기','12지신 찾기','일출 보기','포대화상 배 문지르기','복전함 공양하기','법당 합장하기','법당 향 올리기','목탁 치기'],animals='쥐 소 호랑이 토끼 용 뱀 말 양 원숭이 닭 개 돼지'.split(' '),han='子丑寅卯辰巳午未申酉戌亥'
+const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden=true><path d="'+paths[i]+'"/></svg>', names=['사찰 전경','동전 던지기','연등 달기','12지신 찾기','일출 보기','포대화상 배 문지르기','복전함 공양하기','법당 절하기','법당 향 올리기','목탁 치기'],animals='쥐 소 호랑이 토끼 용 뱀 말 양 원숭이 닭 개 돼지'.split(' '),han='子丑寅卯辰巳午未申酉戌亥'
 $('#brand').innerHTML=icon(5)+'<div><strong>해동용궁사</strong><small>부산 · 새벽 산책</small></div>'
 $('#sound').innerHTML=icon(6);$('#full').innerHTML=icon(7)
 let s=0,c=0,found=[],sun=false,note,audio,gain,playing=false

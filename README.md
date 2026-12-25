@@ -27,6 +27,8 @@
 | 바위, 절벽, 소나무, 난간, 돌그릇, 거북 | `js/scenes/nature.js` | `loadNature`, `pineSprays`, `pineMaterial` |
 | 바람에 흔들리는 소나무, 연등, 소원 종이 | `js/scenes/nature.js`, `js/missions/2-lantern.js` | `pineSwayGLSL`, `swayLanterns`, `flutterTags` |
 | 미션 도중 화면 멈춤 방지(셰이더·텍스처를 시작 화면에서 미리 준비) | `js/main.js` | `prepareShaders` |
+| 휴대폰 화질(화질 단계별 해상도, 계단 현상 방지) | `js/core/engine.js` | `size`, `mobileFrame` |
+| 법당 절하는 동작, 방석에 앉기와 일어서기 | `js/missions/7-9-sanctuary.js` | `pray`, `sit`, `riseThen`, `tick` 의 `bow` · `sit` · `rise` |
 | 십이지신 석상, 돌다리 모델 | `js/missions/3-zodiac.js` | `installScene`, `rawModels` |
 | 대웅전 정면(기단, 계단, 문, 처마)과 법당 내부 | `js/missions/7-9-sanctuary.js` | `sanctuary`, `loadRoom`, `furnish` |
 | 손 모델과 손 자세 | `js/core/hands.js` | `fitHands`, `soften` |
@@ -41,7 +43,7 @@
 | 3 | 12지신 찾기 | `js/missions/3-zodiac.js` |
 | 4 | 일출 보기 | `js/missions/4-sunrise.js` |
 | 5, 6 | 포대화상 배 문지르기, 복전함 공양하기 | `js/missions/5-6-budai.js` |
-| 7, 8, 9 | 법당 합장하기, 향 올리기, 목탁 치기 | `js/missions/7-9-sanctuary.js` |
+| 7, 8, 9 | 법당 절하기, 향 올리기, 목탁 치기 (방석에 앉기 포함) | `js/missions/7-9-sanctuary.js` |
 
 ### 조작, 화면 표시, 기반
 
@@ -77,7 +79,7 @@
 | 4 | 일출 보기 | 일출을 11초간 감상. 합장은 선택 사항 | `sunriseMotion`, `sun` |
 | 5 | 포대화상 배 문지르기 | 금빛 영역 안에서 누른 채 충분한 거리만큼 문지르기 | `rubPointer`, `finishShrine` |
 | 6 | 복전함 공양하기 | 가상 동전 넣기 동작 완료 | `giveCoin`, `offered` |
-| 7 | 법당 합장하기 | 법당에서 합장 동작 완료 | `pray`, `hallBow` |
+| 7 | 법당 절하기 | 법당에서 절(큰절 한 번) 동작 완료 | `pray`, `hallBow` |
 | 8 | 향 올리기 | 향로에 향 한 자루 꽂기 | `light`, `hallIncense` |
 | 9 | 목탁 치기 | 첫 타격으로 완료, 횟수 제한 없이 계속 친 뒤 내려놓기 | `beat`, `drumTick`, `mokCount` |
 

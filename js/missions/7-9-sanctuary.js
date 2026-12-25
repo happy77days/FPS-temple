@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-// 법당 (대웅전 정면과 내부) · 미션 7 합장하기 / 8 향 올리기 / 9 목탁 치기
+// 법당 (대웅전 정면과 내부) · 미션 7 절하기 / 8 향 올리기 / 9 목탁 치기
 //   전체가 sanctuary 하나의 클로저다. 아래 순서로 들어 있으며, 괄호 안 낱말로 검색하면 바로 찾는다.
 //     1. 재질과 도우미                    (taenghwa 탱화, surface, block, card, detail)
 //     2. 정면 외관: 기단과 계단, 창호, 처마  ("돌기단과 중앙 계단", "앞면 3칸", outsideRoof)
@@ -10,10 +10,11 @@
 //     7. 가구 배치                         (furnish: 방석 mats, 연등, 불상, 향로, 목탁)
 //     8. 미션 9 목탁                       (drumStart, beat, drumTick, leaveDrum)
 //     9. 들어가기와 실내 이동               (arrive, approachInside, cross, 버튼 hallBar)
-//    10. 미션 7 합장 pray(), 미션 8 향 light()
+//    10. 미션 7 절 pray(), 미션 8 향 light(), 방석에 앉기 sit() · 일어서기 riseThen()
 //    11. 실내 클릭 판정                    (click, canStand)
 //    12. 매 프레임 진행 tick()             (task 별: ascent 계단 오르기, door 문 통과, stairs 내려가기,
-//                                          approach 걸어가기, bow 합장, incense 향, drum 목탁, stand 일어서기)
+//                                          approach 걸어가기, bow 절, incense 향, drum 목탁, stand 목탁 뒤 일어서기,
+//                                          sit 방석에 앉기, rise 방석에서 일어서기)
 //    13. 렌더링 render()                   (모바일에서 문이 닫힌 동안 야외 생략)
 // ═══════════════════════════════════════════════════════════════
 
@@ -598,6 +599,8 @@ Vase:'assets/6a7c981ae96e8bcf.glb',
  let swing=1,inside=false,task='',since=0,origin,closeAt=0,angle=0,startAngle=0,incenseTime=0
  let openingCue=false,closingCue=false
  let hallGoal=0
+ // seated: 방석에 앉아 있는 동안 참. afterRise: 일어선 뒤 이어서 할 일 (다른 버튼을 눌렀을 때).
+ let seated=false,afterRise=null
 // 향상 좌표계에서 양손의 접점과 악기를 함께 움직인다.
 let moktak,drumShadow,drumHome,drumRest,hitAt=-1,played=false,returnAt=-1
 const striker=new T.Group(),stickHome=V(-.118,.471,.223)
@@ -683,18 +686,20 @@ $('#leaveDrum').onclick=leaveDrum
  }
  function approachInside(m,x=m===9?-.366:0,z=m===9?-2.93:m===7?-1.68:-2.59){
    if(!inside||task)return
+   if(seated){riseThen(()=>approachInside(m,x,z));return}
    begin('approach')
    hallGoal=m
    // 부드러운 보간의 최고 속도를 초당 1.1m로 제한한다.
    origin.push(X+x,Z+z,Math.max(.7,1.5*Math.hypot(X+x-px,Z+z-pz)/1.1))
  }
  const ui=document.createElement('div');ui.id='hallBar';ui.hidden=true
- ui.innerHTML='<button id="sitHall">합장하기</button><button id="lightHall">향 올리기</button><button id="drumHall">목탁 치기</button><button id="turnHall">문 바라보기</button>'
+ ui.innerHTML='<button id="bowHall">절하기</button><button id="lightHall">향 올리기</button><button id="drumHall">목탁 치기</button><button id="seatHall">방석에 앉기</button>'
  $('#walk').append(ui)
  function status(){
     body.toggleAttribute('data-sanctum',inside||!!task)
     ui.hidden=!inside||!!task
     $('#lightHall').textContent=sticks.visible?'향 다시 올리기':'향 올리기'
+    $('#seatHall').textContent=seated?'일어서기':'방석에 앉기'
  }
  function prepareHands(pose){
     hands.visible=true;lamp3.visible=lucky.visible=false
@@ -711,6 +716,7 @@ $('#leaveDrum').onclick=leaveDrum
     if(task||dlg.open||mode&&mode!==3)return
     if(!ready){msg('법당 준비 중입니다');prepare();return}
     if(!window.rigDone||!window.temple||shrineModels.size!==Object.keys(packedShrine).length){msg('대웅전을 준비하고 있습니다');return}
+    if(seated){riseThen(cross);return}
     if(mode===3)playExit()
     if(!angle)swing=inside?-1:1
     begin('door');room.visible=true;startAngle=angle;closeAt=0;openingCue=startAngle<.98;closingCue=false
@@ -718,8 +724,29 @@ $('#leaveDrum').onclick=leaveDrum
  }
  function pray(x=0,z=-1.68){
     if(task||!inside)return
-    begin('bow');prepareHands('prayer')
+    begin('bow');prepareHands('prayer');hands.scale.setScalar(1)
     px=X+x;pz=Z+z;yaw=Math.atan2(-x,D+z);pitch=0
+ }
+ // 방석 18장의 자리 (furnish 의 Pad 배치와 같은 식). 지금 선 곳에서 가장 가까운 방석을 고른다.
+ function nearestMat(){
+    let best=null
+    for(const s of [-1,1])for(let i=0;i<3;i++)for(let j=0;j<3;j++){
+      const x=s*(1.03+i*.747),z=-1.03-j*.94,d=Math.hypot(X+x-px,Z+z-pz)
+      if(!best||d<best[2])best=[x,z,d]
+    }
+    return best
+ }
+ function sit(){
+    if(task||!inside||seated)return
+    begin('sit');prepareHands('flat');hands.scale.setScalar(1)
+    yaw=Math.atan2(X-px,D+pz-Z);pitch=0
+ }
+ // 방석에서 일어선다. next 가 있으면 일어선 뒤 이어서 실행한다. 가려던 길(route)은 그대로 둔다.
+ function riseThen(next){
+    if(task||!seated)return
+    const path=route,goal=walkGoal.visible
+    begin('rise');afterRise=next||null
+    route=path;walkGoal.visible=goal
  }
  function light(){
     if(task||!inside)return
@@ -727,10 +754,13 @@ $('#leaveDrum').onclick=leaveDrum
     px=X;pz=Z-2.59;yaw=0;pitch=-.59
     sticks.visible=true;incenseTime=performance.now()
  }
- $('#sitHall').onclick=()=>approachInside(7)
+ $('#bowHall').onclick=()=>approachInside(7)
  $('#lightHall').onclick=()=>approachInside(8)
  $('#drumHall').onclick=()=>approachInside(9)
- $('#turnHall').onclick=()=>{stopWalk();yaw=Math.atan2(X-px,pz-Z);pitch=-.14}
+ $('#seatHall').onclick=()=>{
+    if(seated){riseThen();return}
+    const [x,z]=nearestMat();approachInside(11,x,z)
+ }
  const doorArea=new T.Box3(V(X-1.15,Y,Z-.14),V(X+1.15,Y+2.29,Z+.19))
  const floor=new T.Plane(V(0,1,0),-Y)
  function click(ray){
@@ -796,11 +826,11 @@ $('#leaveDrum').onclick=leaveDrum
      if(steps===7){finish();cross()}
    }else if(task==='approach'){
      const [ox,oz,oa,ob,x,z,duration]=origin
-     const f=ease(0,duration,h),a=hallGoal===7?Math.atan2(X-x,D+z-Z):0
+     const f=ease(0,duration,h),a=hallGoal===7||hallGoal===11?Math.atan2(X-x,D+z-Z):0
      px=ox+(x-ox)*f;pz=oz+(z-oz)*f
      const bob=.014*sin(2*pi*Math.hypot(px-ox,pz-oz)/.62)*sin(pi*f)
      camera(px,Y+1.405+bob,pz,oa+Math.atan2(sin(a-oa),cos(a-oa))*f,ob*(1-f)+(hallGoal===8?-.59:hallGoal===9?-.37:0)*f)
-     if(f===1){const target=hallGoal;hallGoal=0;finish();if(target===7)pray(x-X,z-Z);else if(target===9)drumStart();else light()}
+     if(f===1){const target=hallGoal;hallGoal=0;finish();if(target===7)pray(x-X,z-Z);else if(target===9)drumStart();else if(target===11)sit();else light()}
    }else if(task==='door'){
      const dir=inside?-1:1,a=inside?pi:0,walk=ease(1.88,3.6,h)
      const reach=ease(.15,.97,h)-ease(1.46,2.17,h),push=ease(.86,1.95,h)
@@ -825,13 +855,45 @@ $('#leaveDrum').onclick=leaveDrum
      camera(X,1.405+Y+(.245-Y)*f+.025*sin(16*h)*sin(pi*f),Z+1.41+1.75*f,pi,-.05)
      if(f===1){pz=Z+3.16;finish()}
    }else if(task==='bow'){
-     const lift=ease(0,1.13,h)-ease(3.72,4.87,h),join=ease(.22,1.26,h)-ease(3.54,4.69,h),bow=ease(1.4,2.27,h)-ease(2.61,3.56,h)
-     camera(px,Y+1.405-.48*lift-.245*bow,pz,yaw,.13*lift-.49*bow)
+     // 큰절 한 번: 합장하고 반배 → 무릎 꿇기 → 엎드려 두 손과 이마를 바닥에 → 몸을 일으켜 다시 합장 → 일어서기
+     // narrow: 세로 화면(1)과 가로 화면(0). 세로에서는 좌우가 좁아 두 손을 모으고 조금 덜 엎드린다.
+     const narrow=ease(.78,.39,cam.aspect)
+     const raise=ease(0,.8,h)-ease(7,7.8,h),nod=ease(.8,1.3,h)-ease(1.3,1.8,h)
+     const kneel=ease(1.7,2.8,h)-ease(5.9,7.1,h),bend=ease(2.7,3.8,h)-ease(4.9,6,h)
+     const palms=ease(2.85,3.7,h)-ease(5,5.85,h),touch=ease(3.7,4.1,h)-ease(4.5,4.9,h)
+     const reach=.4*bend
+     // 다 엎드렸을 때 눈높이는 마루에서 0.25m(세로 화면 0.33m). 그때 손바닥이 마루 바로 위에 놓이는 깊이.
+     const palmZ=-(.216+.08*narrow)/.932
+     camera(px+sin(yaw)*reach,Y+1.405-.05*nod-.62*kneel-(.5-.08*narrow)*bend-.035*touch,pz-cos(yaw)*reach,yaw,-.2*nod-.1*kneel*(1-bend)-1.2*bend-.06*touch)
      for(const [arm,s] of [[right,1],[left,-1]]){
-       arm.position.set(s*(-.00135+.17*(1-join)),-.128-.46*(1-lift),-.372-.035*bow)
-       arm.rotation.set(-.36-.18*(1-lift),s*.28*(1-join),s*.3*(1-join))
+       // 합장한 손(가슴 앞)에서 바닥을 짚은 손까지 palms 로 섞는다.
+       arm.pose(palms>.12?'flat':'prayer')
+       arm.position.set(s*(-.00135+(.17-.09*narrow)*palms),-.128-.46*(1-raise)+.118*palms,-.372+(palmZ+.372)*palms)
+       arm.rotation.set(-.36-.18*(1-raise)-.2*palms,-s*1.2*palms,s*.13*palms)
      }
-     if(h>4.9){hallBow=true;update();finish();chime(528);msg('평안한 하루가 되기를 기원합니다')}
+     if(h>7.85){hallBow=true;update();finish();chime(528);msg('절을 올렸습니다. 평안한 하루가 되기를 기원합니다')}
+   }else if(task==='sit'){
+     // 무릎을 굽히며 몸을 앞으로 숙였다가, 방석에 닿으면 허리를 편다. 앉은 눈높이는 마루에서 0.8m.
+     const narrow=ease(.78,.39,cam.aspect)
+     const down=ease(.1,1.45,h),lean=ease(.1,.8,h)-ease(.85,1.75,h),settle=ease(1.3,1.55,h)-ease(1.55,1.9,h)
+     camera(px+sin(yaw)*.1*lean,Y+1.405-.605*down-.016*settle,pz-cos(yaw)*.1*lean,yaw,-.34*lean-.04*down)
+     // 두 손은 무릎을 짚듯 내려갔다가 시야 밖으로 빠진다.
+     const show=ease(.2,.75,h)-ease(1.2,1.75,h)
+     for(const [arm,s] of [[right,1],[left,-1]]){
+       arm.position.set(s*(.2-.1*narrow),-.25-.34*(1-show),-.4)
+       arm.rotation.set(-.62,-s*1.2,s*.13)
+     }
+     hands.visible=show>0
+     if(h>1.92){seated=true;finish();pitch=-.04;msg('방석에 앉았습니다. 화면을 끌어 둘러볼 수 있습니다')}
+   }else if(task==='rise'){
+     // 몸을 앞으로 숙이며 일어선다.
+     const up=ease(0,1.05,h),lean=sin(pi*up)
+     camera(px+sin(yaw)*.08*lean,Y+.8+.605*up,pz-cos(yaw)*.08*lean,yaw,pitch-.2*lean)
+     if(up===1){
+       const next=afterRise,path=route,goal=walkGoal.visible
+       seated=false;afterRise=null;finish()
+       if(next)next();else{route=path;walkGoal.visible=goal}
+     }
    }else if(task==='incense'){
      const f=ease(0,1.4,h)-ease(1.65,2.87,h)
      // 몸을 일으키는 동안 시선도 정면으로 올려, 끝난 뒤의 시선(pitch=0)과 끊김 없이 이어지게 한다.
@@ -863,8 +925,14 @@ $('#leaveDrum').onclick=leaveDrum
      if(!f)finish()
    }else if(inside){
      if(!dlg.open){
-       if(route.length)followPath(dt)
-       camera(px,Y+1.405+.014*sin(step),pz,yaw,pitch)
+       if(seated){
+         // 앉은 채로 다른 자리를 누르면 먼저 일어선다. 숨 쉬듯 아주 조금 오르내린다.
+         if(route.length)riseThen()
+         else camera(px,Y+.8+.004*sin(t*.0017),pz,yaw,pitch)
+       }else{
+         if(route.length)followPath(dt)
+         camera(px,Y+1.405+.014*sin(step),pz,yaw,pitch)
+       }
      }
    }
    leaves[0].rotation.y=swing*angle*1.48;leaves[1].rotation.y=-swing*angle*1.48
@@ -887,5 +955,5 @@ $('#leaveDrum').onclick=leaveDrum
      outdoors.length=0
    }
  }
- return {render,leaveDrum,arrive,prepare,get ready(){return ready},get failed(){return failed},get shrineReady(){return prepare()},tick,click,cross,doorArea,get active(){return inside||!!task},get busy(){return !!task},get angle(){return angle},get task(){return task}}
+ return {render,leaveDrum,arrive,prepare,get ready(){return ready},get failed(){return failed},get shrineReady(){return prepare()},tick,click,cross,doorArea,get active(){return inside||!!task},get busy(){return !!task},get angle(){return angle},get task(){return task},get seated(){return seated}}
 })()
