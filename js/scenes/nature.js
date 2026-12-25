@@ -1,46 +1,132 @@
 // ═══════════════════════════════════════════════════════════════
 // 자연물: 바위 · 절벽 · 소나무 · 난간 · 돌그릇 · 거북
 //   loadNature(): natureRaw 의 모델을 불러온 뒤 place()/boulder()/cliff()/tree() 로 배치한다.
-//   pineSprays(): 소나무 수관에 솔잎 다발을 붙인다.
+//   pineSprays(): 소나무의 잎 부분에 솔잎 다발을 심는다. pineMaterial(): 모델의 회색 얼룩을 메우고 바람을 넣는다.
+//   바람: pineWind(시간), pineSwayGLSL(흔들림 계산). 세기는 pineSwayGLSL 맨 아래 숫자로 조절한다.
 //   주의: 배치 좌표에 rnd()가 섞여 있어 줄을 넣거나 빼면 그 뒤 바위들의 모양이 달라진다.
 // ═══════════════════════════════════════════════════════════════
-// 소나무 수관의 실제 정점에 솔잎 다발을 붙인다. 여러 그루가 같은 메시를 공유한다.
-function pineSprays(root,group,mid,sz){
+// ── 바람 ──
+// pineWind.value 는 초 단위 시간이며 main.js 의 frame() 이 매 프레임 넣는다.
+// 줄기는 위로 갈수록 크게 휘고, 줄기에서 먼 가지는 따로 잔잔하게 떨린다. 나무마다 서 있는 자리로 박자를 달리한다.
+// 모델과 솔잎 다발이 같은 함수를 써야 솔잎이 가지에서 떨어지지 않는다. 세기를 바꾸려면 맨 아래 return 의 숫자(미터)를 고친다.
+const pineWind={value:0}
+const pineSwayGLSL=`
+uniform float pineWind;
+vec3 pineSway(vec3 world,float h,float r,vec3 base,float size){
+  float phase=base.x*.37+base.z*.29;
+  float gust=.6+.4*sin(pineWind*.31+phase*.5);
+  float bend=h*h*(sin(pineWind*.85+phase)+.4*sin(pineWind*1.7+phase*1.3));
+  float limb=smoothstep(.3,.7,h)*smoothstep(.04,.3,r);
+  vec3 f=vec3(sin(pineWind*1.9+world.x*.8+world.y*.6),sin(pineWind*2.4+world.z*.9+world.x*.5),sin(pineWind*2.1+world.y*.7+world.z*.8));
+  return size*gust*(vec3(.075,0.,.045)*bend+limb*f*vec3(.028,.04,.028));
+}
+`
+const glsl=v=>v.toFixed(5)
+// 소나무 모델(Tripo-FBX 의 Pine.fbx 와 같은 모델) 재질: 바람에 흔들리게 하고, 텍스처에서 색이 칠해지지 않은 회색 얼룩을 솔잎 색으로 메운다.
+function pineMaterial(a,box){
+  const size=box.getSize(V()),mid=box.getCenter(V())
+  a.onBeforeCompile=shader=>{
+    shader.uniforms.pineWind=pineWind
+    shader.vertexShader=pineSwayGLSL+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+    {
+      vec3 pineWorld=(modelMatrix*vec4(position,1.)).xyz;
+      vec3 pineMove=pineSway(pineWorld,clamp((position.y-(${glsl(box.min.y)}))/${glsl(size.y)},0.,1.),length(position.xz-vec2(${glsl(mid.x)},${glsl(mid.z)})),modelMatrix[3].xyz,length(modelMatrix[1].xyz)*.11);
+      mvPosition.xyz+=(viewMatrix*vec4(pineMove,0.)).xyz;
+      gl_Position=projectionMatrix*mvPosition;
+    }`)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    vec4 pineTexel=texture2D(map,vMapUv);
+    {
+      float top=max(pineTexel.r,max(pineTexel.g,pineTexel.b)),low=min(pineTexel.r,min(pineTexel.g,pineTexel.b));
+      float blank=(1.-smoothstep(.08,.22,(top-low)/max(top,.0001)))*smoothstep(.05,.12,top);
+      float grain=fract(sin(dot(floor(vMapUv*230.),vec2(12.9898,78.233)))*43758.5453);
+      pineTexel.rgb=mix(pineTexel.rgb,vec3(.05,.092,.03)*(.7+.6*grain),blank);
+    }
+    diffuseColor*=pineTexel;`).replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=pineTexel.rgb;')
+  }
+}
+// 솔잎 다발: 모델의 잎 부분(텍스처가 초록이나 회색인 삼각형) 위에 솔잎 방울을 그린 판을 고르게 심는다. 여러 그루가 같은 메시를 공유한다.
+function pineSprays(root,group,sz){
   let seed=1031
   const random=()=>((seed=seed*16807%2147483647)/2147483647)
-  const c=document.createElement('canvas');c.width=256;c.height=160
-  const g=c.getContext('2d')
-  for(let j=0;j<92;j++){
-    const a=random()*6.283,r=Math.sqrt(random()),x=128+96*r*cos(a),y=88+43*r*sin(a)
-    const L=.57+random()*.54
-    for(let i=0;i<32;i++){
-      const b=random()*4.36-2.18,l=(9+random()*27)*L
-      const v=28+random()*54+(96-y)*.54
-      g.strokeStyle='rgb('+Math.floor(v*.9)+','+Math.floor(v+14)+','+Math.floor(v*.52)+')'
-      g.lineWidth=1+random()*1.6;g.beginPath();g.moveTo(x,y);g.lineTo(x+sin(b)*l,y-cos(b)*l);g.stroke()
+  // 판 한 장에 솔잎 방울 여러 송이. 방울마다 어두운 속잎을 먼저 깔고 밝은 겉잎을 사방으로 뻗는다.
+  const c=document.createElement('canvas');c.width=512;c.height=256
+  const g=c.getContext('2d');g.lineCap='round'
+  const tufts=[]
+  for(let j=0;j<16;j++){
+    const a=random()*6.283,r=Math.sqrt(random())
+    tufts.push([256+168*r*cos(a),136+62*r*sin(a),40+random()*24])
+  }
+  tufts.sort((p,q)=>p[1]-q[1])
+  for(const [x,y,R] of tufts){
+    const shade=.72+random()*.5
+    for(let layer=0;layer<2;layer++)for(let i=0;i<(layer?92:70);i++){
+      // 위쪽으로 더 많이 뻗도록 각도를 치우친다 (0 = 위).
+      const b=(random()+random()-1)*(layer?2.5:3.14),l=R*(layer?.55+random()*.55:.3+random()*.45)
+      const v=(layer?46+random()*58:20+random()*26)*shade
+      g.strokeStyle='rgb('+Math.floor(v*.86)+','+Math.floor(v*1.08+12)+','+Math.floor(v*.44)+')'
+      g.lineWidth=layer?1.5+random()*1.5:3.2+random()*2.2
+      g.beginPath();g.moveTo(x+sin(b)*R*.07,y-cos(b)*R*.07);g.lineTo(x+sin(b)*l,y-cos(b)*l);g.stroke()
     }
   }
-  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
-  const mat=new T.MeshStandardMaterial({map:tex,alphaTest:.34,side:T.DoubleSide,roughness:1,emissiveMap:tex,emissive:0x545449})
-  const count=380,sprays=new T.InstancedMesh(new T.PlaneGeometry(1,.62),mat,count)
+  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+  const mat=new T.MeshStandardMaterial({map:tex,alphaTest:.3,side:T.DoubleSide,roughness:1,emissiveMap:tex,emissive:0x5c5c50})
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.pineWind=pineWind
+    // 판이 심긴 자리는 모델과 똑같이 움직이고, 솔잎 끝(판의 위쪽)만 조금 더 빠르게 떤다.
+    shader.vertexShader=pineSwayGLSL+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+    {
+      vec3 anchor=instanceMatrix[3].xyz,pineWorld=(modelMatrix*vec4(anchor,1.)).xyz;
+      float pineSize=length(modelMatrix[1].xyz)*.11;
+      vec3 pineMove=pineSway(pineWorld,clamp(anchor.y/${glsl(sz.y)},0.,1.),length(anchor.xz),modelMatrix[3].xyz,pineSize);
+      pineMove+=pineSize*uv.y*.034*vec3(sin(pineWind*3.1+pineWorld.x*2.1+pineWorld.z*1.3),.5*sin(pineWind*3.7+pineWorld.y*2.3),cos(pineWind*2.8+pineWorld.z*1.9));
+      mvPosition.xyz+=(viewMatrix*vec4(pineMove,0.)).xyz;
+      gl_Position=projectionMatrix*mvPosition;
+    }`)
+  }
+  // 잎 삼각형 고르기: 텍스처를 작게 그려 삼각형 중심의 색을 읽는다. 갈색(줄기·가지)은 뺀다.
+  const pick=document.createElement('canvas');pick.width=pick.height=256
+  const pen=pick.getContext('2d',{willReadFrequently:true})
   root.updateMatrixWorld(true)
-  let points=[]
+  const spots=[]
+  let total=0
   root.traverse(o=>{
-    if(!o.isMesh)return
-    const p=o.geometry.attributes.position
-    for(let j=0;j<p.count;j+=3){
-      const q=V().fromBufferAttribute(p,j).applyMatrix4(o.matrixWorld)
-      if(q.y>sz.y*.59&&Math.hypot(q.x,q.z)>.065)points.push(q)
+    if(!o.isMesh||!o.geometry.index||!o.material.map?.image)return
+    pen.drawImage(o.material.map.image,0,0,256,256)
+    const px=pen.getImageData(0,0,256,256).data
+    const p=o.geometry.attributes.position,uv=o.geometry.attributes.uv,ix=o.geometry.index
+    const A=V(),B=V(),C=V()
+    for(let j=0;j<ix.count;j+=3){
+      const i=ix.getX(j),k=ix.getX(j+1),l=ix.getX(j+2)
+      const u=(uv.getX(i)+uv.getX(k)+uv.getX(l))/3,v=(uv.getY(i)+uv.getY(k)+uv.getY(l))/3
+      const n=4*(Math.min(255,Math.max(0,Math.floor(v*256)))*256+Math.min(255,Math.max(0,Math.floor(u*256))))
+      if(px[n]>px[n+1]*1.06)continue
+      A.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);B.fromBufferAttribute(p,k).applyMatrix4(o.matrixWorld);C.fromBufferAttribute(p,l).applyMatrix4(o.matrixWorld)
+      total+=B.clone().sub(A).cross(C.clone().sub(A)).length()
+      spots.push([total,A.clone(),B.clone(),C.clone()])
     }
   })
-  if(!points.length)return
-  const dummy=new T.Object3D()
+  if(!spots.length)return
+  const count=phone?560:980,sprays=new T.InstancedMesh(new T.PlaneGeometry(1,.5),mat,count)
+  const dummy=new T.Object3D(),tint=new T.Color()
   for(let i=0;i<count;i++){
-    dummy.position.copy(points[Math.floor(random()*points.length)])
-    dummy.rotation.set(random()*.88-.44,random()*pi,random()*.46-.23)
-    dummy.scale.setScalar(.087+random()*.101)
+    // 넓은 삼각형일수록 자주 뽑히도록 누적 넓이에서 이분 탐색한다.
+    const want=random()*total
+    let lo=0,hi=spots.length-1
+    while(lo<hi){const m=(lo+hi)>>1;if(spots[m][0]<want)lo=m+1;else hi=m}
+    const [,A,B,C]=spots[lo]
+    let u=random(),v=random();if(u+v>1){u=1-u;v=1-v}
+    dummy.position.copy(A).addScaledVector(B.clone().sub(A),u).addScaledVector(C.clone().sub(A),v)
+    // 셋 중 둘은 세워서 옆에서 풍성해 보이게, 하나는 눕혀서 아래에서 올려다볼 때 빈틈을 메운다.
+    if(i%3)dummy.rotation.set(random()*.9-.45,random()*pi,random()*.5-.25)
+    else dummy.rotation.set(-pi/2+random()*.8-.4,random()*pi*2,random()*.6-.3,'YXZ')
+    dummy.scale.setScalar(.085+random()*.105)
     dummy.updateMatrix();sprays.setMatrixAt(i,dummy.matrix)
+    const light=.74+.42*random()+.16*dummy.position.y/sz.y
+    sprays.setColorAt(i,tint.setRGB(light*(.94+.12*random()),light,light*(.86+.2*random())))
   }
+  // 바람에 움직인 만큼 여유를 두어, 화면 가장자리에서 솔잎이 갑자기 사라지지 않게 한다.
+  sprays.computeBoundingSphere();sprays.boundingSphere.radius+=.06
   group.add(sprays)
 }
 const natureRaw={"Basin":"assets/576850ab23f88bda.glb","Cliff":"assets/8858942a897d8496.glb","Pine":"assets/89b195506c1fb7a2.glb","Rail":"assets/f8772ed4c6d9343c.glb","Rock":"assets/ef059a304341759a.glb","Turtle":"assets/012fd688ce5193e5.glb"}
@@ -79,14 +165,14 @@ o.receiveShadow=true;o.castShadow=true
 let a=o.material;a.roughness=.89;a.metalness=0;a.emissiveMap=a.map;a.emissive.setHex(0xffffff)
 a.emissiveIntensity=({Pine:.27,Rock:.14,Cliff:.17,Basin:.2,Rail:.23,Turtle:.24})[name]
 if(a.map)a.map.anisotropy=8
-if(name==='Pine'){a.color.setHex(0x919d79);a.side=T.DoubleSide}
+if(name==='Pine'){a.color.setHex(0x919d79);a.side=T.DoubleSide;pineMaterial(a,bb)}
 else{stoneFinish(a,.8);a.side=T.DoubleSide}
 if(name==='Basin')a.color.setHex(0xc3c9d0)
 if(name==='Cliff')a.color.setHex(0xd8cfc5)
 if(name==='Rail')a.color.setHex(0xeae4da)
 warmMap(a.map)
 }})
-if(name==='Pine')pineSprays(root,m,mid,sz)
+if(name==='Pine')pineSprays(root,m,sz)
 models[name]=m
 }
 function place(name,x,y,z,sx,sy,sz,rot=0,tx=0,tz=0){

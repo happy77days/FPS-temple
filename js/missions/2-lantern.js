@@ -5,6 +5,7 @@
 //   · 거치대에 걸린 연등 14개 lamps, renderSlot(), 자리 고르기 pickSlot()/hitLamp()
 //   · 창: 소원 쓰기 wishInput(), 소원 보기 showWish(), 수정 editWish(), 내리기 removeWish(), 저장 putWish()
 //   · lanternMotion(): 연등을 들고 다가가 거는 카메라와 손동작
+//   · 바람: 걸린 연등 흔들기 swayLanterns(), 소원 종이 나부끼기 flutterTags()
 //   소원 저장 키와 글자 수 제한(cleanWish)은 js/core/state.js.
 // ═══════════════════════════════════════════════════════════════
 // Tripo 모델 풀기: 위치·법선·텍스처 좌표를 압축해 담아 둔 것
@@ -171,7 +172,8 @@ function tag(text,group,ink){
 }
 const paperFace=new T.PlaneGeometry(1,1)
 const paperInk=new T.MeshBasicMaterial({map:cardMap})
-for(const k of [1,-1])attach(lamp3,paperFace,paperInk,0,-.321,.073*k).rotation.y=k<0?pi:0
+// side: 앞면 1, 뒷면 -1. 바람에 나부낄 때(flutterTags) 어느 쪽 종이인지 구분한다.
+for(const k of [1,-1]){const face=attach(lamp3,paperFace,paperInk,0,-.321,.073*k);face.rotation.y=k<0?pi:0;face.userData.side=k}
 hands.add(lamp3)
 const lanternRack=new T.Group();world.add(lanternRack)
 const slotName=i=>(i<7?'윗줄 ':'아랫줄 ')+(i%7+1)+'번'
@@ -190,6 +192,36 @@ const lamps=wishes.map((text,i)=>{
   if(text)tag(text,lamp,ink)
   return {lamp,ink}
 })
+// ── 바람 ──
+// 소원 종이: 윗변(연등 아래 매단 곳)을 축으로 앞뒤로 나부끼고 살짝 돌아간다. strength 0 이면 가만히 늘어진다.
+function flutterTags(group,time,phase,strength){
+  const swing=strength*(.085*sin(time*1.9+phase*1.7)+.04*sin(time*3.3+phase*2.9))
+  const twist=strength*.11*sin(time*1.4+phase*2.3)
+  for(const face of group.children){
+    if(face.geometry!==paperFace)continue
+    const side=face.userData.side,half=face.scale.y/2
+    face.rotation.set(swing,(side<0?pi:0)+twist,0)
+    face.position.y=-.177-half*cos(swing);face.position.z=.073*side-half*sin(swing)
+  }
+}
+// 거치대에 걸린 연등: 매단 자리(등 꼭대기)를 축으로 천천히 흔들린다. main.js 의 frame() 이 매 프레임 부른다.
+// 방금 건 연등은 멈춘 자세에서 시작해 서서히 흔들리게 해서, 손에서 놓는 순간 튀지 않는다.
+paperLamp.g.computeBoundingBox()
+const lampTop=LAMP*paperLamp.g.boundingBox.max.y
+function swayLanterns(t){
+  const time=t*.001
+  for(let i=0;i<lamps.length;i++){
+    const lamp=lamps[i].lamp
+    if(!lamp.visible){lamp.userData.hung=0;continue}
+    if(!lamp.userData.hung)lamp.userData.hung=t
+    const phase=i*1.37,gust=(.6+.4*sin(time*.31+i*.4))*ease(0,2600,t-lamp.userData.hung)
+    const side=gust*(.03*sin(time*1.15+phase)+.012*sin(time*2.1+phase*1.6))
+    const fore=gust*(.022*sin(time*.9+phase*.8)+.01*sin(time*1.9+phase))
+    lamp.rotation.set(fore,0,side)
+    lamp.position.set((i%7-3)*.39+lampTop*sin(side),(i<7?1.635:.945)+lampTop*(1-cos(side)*cos(fore)),-2-lampTop*cos(side)*sin(fore))
+    flutterTags(lamp,time,phase,gust)
+  }
+}
 function renderSlot(i){
   const {lamp,ink}=lamps[i]
   lamp.visible=!!wishes[i]
@@ -310,6 +342,8 @@ dest.lerp(endLocal,ease(1.32,1.85,h));dest.y+=.105*walk*(1-ease(1.35,1.86,h))
 let scale=.85+(.99/k-.85)*placing
 lamp3.position.copy(dest);lamp3.rotation.z=.023*sin(u*2.8)*(1-placing)
 lamp3.scale.setScalar(scale);lamp3.visible=h<1.88
+// 들고 걸어가는 동안에는 소원 종이가 나부끼고, 거는 순간에는 가만히 늘어진다.
+flutterTags(lamp3,u,0,.8*(1-placing))
 soften('open',release)
 for(let [arm,sign] of [[right,1],[left,-1]]){
 arm.scale.set(sign*scale/.85,scale/.85,scale/.85)

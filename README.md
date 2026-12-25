@@ -24,7 +24,8 @@
 | 연못, 비단잉어, 폭포, 물안개, 다리 높이 | `js/scenes/pond.js` | `swimKoi`, `fall`, `mist`, `bridge` |
 | 대웅전 지붕 | `js/scenes/daeungjeon.js` | `loadDaeung` |
 | 마당 위 연등 줄 | `js/scenes/courtyard-lanterns.js` | `lamp`, `colors` |
-| 바위, 절벽, 소나무, 난간, 돌그릇, 거북 | `js/scenes/nature.js` | `loadNature`, `pineSprays` |
+| 바위, 절벽, 소나무, 난간, 돌그릇, 거북 | `js/scenes/nature.js` | `loadNature`, `pineSprays`, `pineMaterial` |
+| 바람에 흔들리는 소나무, 연등, 소원 종이 | `js/scenes/nature.js`, `js/missions/2-lantern.js` | `pineSwayGLSL`, `swayLanterns`, `flutterTags` |
 | 십이지신 석상, 돌다리 모델 | `js/missions/3-zodiac.js` | `installScene`, `rawModels` |
 | 대웅전 정면(기단, 계단, 문, 처마)과 법당 내부 | `js/missions/7-9-sanctuary.js` | `sanctuary`, `loadRoom`, `furnish` |
 | 손 모델과 손 자세 | `js/core/hands.js` | `fitHands`, `soften` |
