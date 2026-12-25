@@ -55,7 +55,7 @@ body[data-mode="5"] #belly:not([hidden]){display:block}
 #belly:after{content:"";position:absolute;top:116%;left:20%;width:60%;height:4px;border-radius:6px;background:linear-gradient(90deg,#ffe6a3 var(--level),#2d1b0cca var(--level));box-shadow:0 1px 5px #26120088}
 body[data-mode="5"] #land{cursor:grab;touch-action:none}
 body[data-mode="5"] #land:active{cursor:grabbing}
-#walk .wp{display:grid;place-items:center;width:38px;height:38px;padding:0;background:#14211fec;border:1px solid #ffdc94bd;border-radius:50%;color:#ffdf9e}
+#walk .wp{display:grid;place-items:center;width:38px;height:38px;padding:0;background:#14211fec;border:1px solid #ffdc94bd;border-radius:50%;color:#ffdf9e;transition-property:background-color,border-color,color}
 #walk .wp:hover,#walk .wp:focus-visible{background:#8a5123;border-color:#fff}
 #missionTip{position:fixed;pointer-events:none;z-index:999;transform:translate(-50%,-100%);width:max-content;white-space:nowrap;background:#13201ff5;color:#fff2cf;border:1px solid #ffdc94b0;border-radius:12px;padding:8px 13px;font-size:14px;font-weight:600;line-height:1.4;box-shadow:0 4px 14px #0005}
 #missionTip[hidden]{display:none!important}

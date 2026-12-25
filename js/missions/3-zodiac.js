@@ -9,11 +9,12 @@
 // ═══════════════════════════════════════════════════════════════
 function openAtlas(){clearKeys();book()}function book(){modal('십이지신 도감',(phone?'<p>난간을 따라 걸으며 석상을 터치해 도감에 기록하세요.</p>':'<p>난간을 따라 걸으며 석상을 직접 클릭하세요. 화면 중앙에 석상을 맞춘 뒤 E를 눌러도 됩니다.</p>')+'<div id=book>'+animals.map((a,i)=>'<div class="'+(found.includes(i)?'found':'')+'">'+han[i]+'<br>'+a+'</div>').join('')+'</div>')}
 let sculptures=[],loadedAssets=[],rotations=[2,2,2,1,2,2,3,2,2,2,2,2,3,0]
+// 기록한 석상 바닥에 놓는 금색 고리. 하나만 만들어 두고 석상마다 자리를 옮겨 쓴다.
+const foundRing=new T.Mesh(new T.TorusGeometry(.67,.014,8,64),new T.MeshBasicMaterial({color:0xffcc69}))
+foundRing.rotation.x=pi/2
 function recordGuardian(i){
 if(!mode)startPlay(3)
-if(foundMark)world.remove(foundMark)
-foundMark=new T.Mesh(new T.TorusGeometry(.67,.014,8,64),new T.MeshBasicMaterial({color:0xffcc69}))
-foundMark.rotation.x=pi/2;foundMark.position.set(9.38,.085,4-1.39*i);world.add(foundMark)
+foundMark=foundRing;foundMark.position.set(9.38,.085,4-1.39*i);world.add(foundMark)
 if(!found.includes(i)){found.push(i);chime(420+i*30);update()}
 counter();msg(han[i]+' · '+animals[i]+'상  '+found.length+' / 12'+(found.length===12?'  모두 찾았어요!':''))
 }

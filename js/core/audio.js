@@ -163,6 +163,8 @@ function setHallMix(silent){
  lastMix=-1
 }
 function waves(notify=true){
+ // 소리 기능이 없는 브라우저에서는 버튼을 눌러도 오류 대신 안내만 한다.
+ if(!window.AudioContext){if(notify)msg('이 브라우저에서는 소리를 재생할 수 없습니다');return}
  if(!audio)makeWaterAudio()
  playing=!playing
  if(playing){audio.resume();if(quietHall)playSutra();lastMix=-1;mixWater()}else{sutra.pause();audio.suspend()}
