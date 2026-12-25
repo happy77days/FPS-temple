@@ -4,7 +4,7 @@
 //   · 법당: 천수경 playSutra(), 직접 고른 음원 pickPrayer()/playPrayer(),
 //           문·목탁 효과음 hallEffect(), 실내외 전환 setHallMix()
 //   · 알림음 chime(), 소리 켜기/끄기 waves(), 첫 입력에서 재생 권한 확보 unlockSound()
-//   효과음 데이터는 js/data/hall-sounds.js, 천수경은 assets/cheonsugyeong.mp3.
+//   효과음 데이터는 js/data/hall-sounds.js, 천수경은 assets/chunsu02.mp3.
 // ═══════════════════════════════════════════════════════════════
 // 야외 물소리와 법당의 낭송, 타격음, 문 소리를 따로 조절한다.
 const hallBuffers={}
@@ -23,9 +23,10 @@ function initHallAudio(){
     hallBuffers[key]=buf
   }
   // 첫 사용자 입력에서 미디어 재생 권한을 확보하고 실내에서만 재생한다.
-  sutra=new Audio('assets/cheonsugyeong.mp3')
+  sutra=new Audio('assets/chunsu02.mp3')
   sutra.loop=true
-  const level=audio.createGain();level.gain.value=.34
+  // 천수경 음량. 음원을 바꾸면 녹음 크기에 맞춰 이 값을 조절한다 (이전 음원은 .34, 지금 음원은 3.7dB 작게 녹음되어 .52).
+  const level=audio.createGain();level.gain.value=.52
   audio.createMediaElementSource(sutra).connect(level).connect(chantLevel)
   playSutra()
 }
