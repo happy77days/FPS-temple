@@ -28,7 +28,7 @@
 | 바람에 흔들리는 소나무, 연등, 소원 종이 | `js/scenes/nature.js`, `js/missions/2-lantern.js` | `pineSwayGLSL`, `swayLanterns`, `flutterTags` |
 | 미션 도중 화면 멈춤 방지(셰이더·텍스처를 시작 화면에서 미리 준비) | `js/main.js` | `prepareShaders` |
 | 휴대폰 화질(화질 단계별 해상도, 계단 현상 방지) | `js/core/engine.js` | `size`, `mobileFrame` |
-| 법당 절하는 동작, 방석에 앉기와 일어서기 | `js/missions/7-9-sanctuary.js` | `pray`, `sit`, `riseThen`, `tick` 의 `bow` · `sit` · `rise` |
+| 법당 절하는 동작, 방석에 앉기와 일어서기, 나가기 버튼 | `js/missions/7-9-sanctuary.js` | `pray`, `sit`, `riseThen`, `leave`, `tick` 의 `bow` · `sit` · `rise` |
 | 십이지신 석상, 돌다리 모델 | `js/missions/3-zodiac.js` | `installScene`, `rawModels` |
 | 대웅전 정면(기단, 계단, 문, 처마)과 법당 내부 | `js/missions/7-9-sanctuary.js` | `sanctuary`, `loadRoom`, `furnish` |
 | 손 모델과 손 자세 | `js/core/hands.js` | `fitHands`, `soften` |

@@ -150,10 +150,8 @@ async function test(browser) {
   assert.equal(await page.locator('#seatHall').textContent(), '일어서기')
   await tap('#seatHall')
   await wait(() => !sanctuary.seated && !sanctuary.busy)
-  // 문 쪽으로 돌아서서 문을 눌러 나간다.
-  await page.evaluate(() => { const door = sanctuary.doorArea.getCenter(new THREE.Vector3()); stopWalk(); yaw = Math.atan2(door.x - px, pz - door.z); pitch = -.14 })
-  await page.waitForTimeout(850)
-  await page.touchscreen.tap(422, 195)
+  // 나가기 버튼으로 문 앞까지 걸어가 밖으로 나간다.
+  await tap('#exitHall')
   await wait(() => !sanctuary.active && sanctuary.angle === 0)
   assert.ok(await page.evaluate(() => sutra.paused && chantLevel.gain.value === 0))
   await page.setViewportSize(portrait)

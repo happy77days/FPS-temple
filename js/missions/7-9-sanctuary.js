@@ -9,7 +9,7 @@
 //     6. 실내 모델 목록과 불러오기          (packedShrine, loadRoom)
 //     7. 가구 배치                         (furnish: 방석 mats, 연등, 불상, 향로, 목탁)
 //     8. 미션 9 목탁                       (drumStart, beat, drumTick, leaveDrum)
-//     9. 들어가기와 실내 이동               (arrive, approachInside, cross, 버튼 hallBar)
+//     9. 들어가기와 실내 이동               (arrive, approachInside, cross, 버튼 hallBar, 나가기 leave)
 //    10. 미션 7 절 pray(), 미션 8 향 light(), 방석에 앉기 sit() · 일어서기 riseThen()
 //    11. 실내 클릭 판정                    (click, canStand)
 //    12. 매 프레임 진행 tick()             (task 별: ascent 계단 오르기, door 문 통과, stairs 내려가기,
@@ -693,7 +693,7 @@ $('#leaveDrum').onclick=leaveDrum
    origin.push(X+x,Z+z,Math.max(.7,1.5*Math.hypot(X+x-px,Z+z-pz)/1.1))
  }
  const ui=document.createElement('div');ui.id='hallBar';ui.hidden=true
- ui.innerHTML='<button id="bowHall">절하기</button><button id="lightHall">향 올리기</button><button id="drumHall">목탁 치기</button><button id="seatHall">방석에 앉기</button>'
+ ui.innerHTML='<button id="bowHall">절하기</button><button id="lightHall">향 올리기</button><button id="drumHall">목탁 치기</button><button id="seatHall">방석에 앉기</button><button id="exitHall">나가기</button>'
  $('#walk').append(ui)
  function status(){
     body.toggleAttribute('data-sanctum',inside||!!task)
@@ -757,6 +757,9 @@ $('#leaveDrum').onclick=leaveDrum
  $('#bowHall').onclick=()=>approachInside(7)
  $('#lightHall').onclick=()=>approachInside(8)
  $('#drumHall').onclick=()=>approachInside(9)
+ // 나가기: 문 앞까지 걸어가 돌아선 뒤 문을 열고 나간다. 도착 자리와 시선은 문 여는 동작(door)의 첫 장면과 같다.
+ function leave(){approachInside(12,0,-1.17)}
+ $('#exitHall').onclick=leave
  $('#seatHall').onclick=()=>{
     if(seated){riseThen();return}
     const [x,z]=nearestMat();approachInside(11,x,z)
@@ -826,11 +829,11 @@ $('#leaveDrum').onclick=leaveDrum
      if(steps===7){finish();cross()}
    }else if(task==='approach'){
      const [ox,oz,oa,ob,x,z,duration]=origin
-     const f=ease(0,duration,h),a=hallGoal===7||hallGoal===11?Math.atan2(X-x,D+z-Z):0
+     const f=ease(0,duration,h),a=hallGoal===12?pi:hallGoal===7||hallGoal===11?Math.atan2(X-x,D+z-Z):0
      px=ox+(x-ox)*f;pz=oz+(z-oz)*f
      const bob=.014*sin(2*pi*Math.hypot(px-ox,pz-oz)/.62)*sin(pi*f)
-     camera(px,Y+1.405+bob,pz,oa+Math.atan2(sin(a-oa),cos(a-oa))*f,ob*(1-f)+(hallGoal===8?-.59:hallGoal===9?-.37:0)*f)
-     if(f===1){const target=hallGoal;hallGoal=0;finish();if(target===7)pray(x-X,z-Z);else if(target===9)drumStart();else if(target===11)sit();else light()}
+     camera(px,Y+1.405+bob,pz,oa+Math.atan2(sin(a-oa),cos(a-oa))*f,ob*(1-f)+(hallGoal===8?-.59:hallGoal===9?-.37:hallGoal===12?-.29:0)*f)
+     if(f===1){const target=hallGoal;hallGoal=0;finish();if(target===7)pray(x-X,z-Z);else if(target===9)drumStart();else if(target===11)sit();else if(target===12)cross();else light()}
    }else if(task==='door'){
      const dir=inside?-1:1,a=inside?pi:0,walk=ease(1.88,3.6,h)
      const reach=ease(.15,.97,h)-ease(1.46,2.17,h),push=ease(.86,1.95,h)
