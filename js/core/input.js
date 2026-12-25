@@ -22,8 +22,6 @@ if(mode&&mode!==3){playClick();return}
 land.onpointercancel=()=>{releaseRub();drag=null}
 hint.onclick=stopWalk
 window.addEventListener('blur',clearKeys)
-document.addEventListener("pointerlockchange",clearKeys)
-document.addEventListener('pointerlockerror',()=>msg('드래그로 시선을 돌릴 수 있습니다'))
 document.onkeydown=e=>{
 if(dlg.open)return
 if(sanctuary.active){if(e.key==='Escape'){if(sanctuary.task==='drum')sanctuary.leaveDrum();else stopWalk()};return}

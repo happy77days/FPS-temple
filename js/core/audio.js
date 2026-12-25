@@ -3,7 +3,8 @@
 //   · 야외: 파도와 폭포 소리 makeWaterAudio(), 위치에 따른 음량 mixWater()
 //   · 법당: 천수경 playSutra(), 직접 고른 음원 pickPrayer()/playPrayer(),
 //           문·목탁 효과음 hallEffect(), 실내외 전환 setHallMix()
-//   · 알림음 chime(), 소리 켜기/끄기 waves(), 첫 입력에서 재생 권한 확보 unlockSound()
+//   · 알림음 chime(), 소리 켜기/끄기 waves(), 첫 입력에서 재생 권한 확보 unlockSound(),
+//           화면이 숨겨지면 일시 정지 (visibilitychange)
 //   효과음 데이터는 js/data/hall-sounds.js, 천수경은 assets/chunsu02.mp3.
 // ═══════════════════════════════════════════════════════════════
 // 야외 물소리와 법당의 낭송, 타격음, 문 소리를 따로 조절한다.
@@ -80,6 +81,14 @@ function unlockSound(e){
   if(playing&&quietHall&&sutra?.paused&&!recitation)playSutra()
 }
 for(const type of ['pointerdown','touchend','keydown','click'])document.addEventListener(type,unlockSound,true)
+// 다른 앱이나 탭으로 넘어가면 소리를 멈추고, 돌아오면 이어서 재생한다.
+// (Android Chrome 은 그대로 두면 화면이 꺼지거나 앱을 바꿔도 물소리와 천수경이 계속 난다.)
+// 브라우저가 돌아온 직후의 재생을 막으면 다음 터치에서 unlockSound 가 다시 켠다.
+document.addEventListener('visibilitychange',()=>{
+ if(!audio||!playing)return
+ if(document.hidden){sutra.pause();audio.suspend()}
+ else{audio.resume().catch(()=>{});if(quietHall)playSutra()}
+})
 let coastLevel,fallLevel,quietHall=false,lastMix=-1
 function chime(f){
  if(!playing)return

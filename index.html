@@ -17,6 +17,10 @@ dialog{background:#16211ff7;color:inherit;border:1px solid #ffe3ab70;border-radi
 .quiet header,.quiet footer,.quiet nav,.quiet #shade{display:none}.quiet #spots{cursor:pointer}
 @media(max-width:950px),(max-height:580px){nav button{font-size:12px;padding:9px 12px;gap:5px}nav{bottom:2%;padding:4px}svg{width:19px;height:19px}footer{bottom:calc(2% + 56px);padding:6px 10px;gap:8px;font-size:12px}button{font-size:12px;padding:7px 11px}.pin i{width:32px;height:32px}.pin svg{width:21px}.pin span{font-size:12px;padding:4px 9px}.pin{gap:4px}.mark{width:29px;height:29px;font-size:15px}header button{height:34px}.round{width:34px}#brand svg{width:32px}#notice{font-size:12px;padding:7px 13px}}
 @media(max-aspect-ratio:1/1){nav button{flex-direction:column;font-size:11px;padding:9px 0;width:18.5vw}footer{white-space:normal;flex-wrap:wrap;justify-content:center;width:max-content;max-width:96%;bottom:12%}#notice{top:16%}.pin span{font-size:10px;padding:4px}.pin i{width:26px;height:26px}.pin:after{height:12px}header{gap:4px}#brand{gap:3px}small{font-size:9px}.mark{width:24px;height:24px;font-size:14px}}
+/* 폭이 좁은 화면: 소리·전체 화면 버튼이 눌리거나 화면 밖으로 밀리지 않도록 제목과 산책 기록을 줄인다 */
+.round{flex:none}
+@media(max-width:374px){#brand strong{font-size:18px;letter-spacing:.04em}#brand svg{width:26px}#log{padding:7px 8px}}
+@media(max-width:339px){#brand strong{font-size:16px}#brand svg{width:23px}#log{padding:7px 6px;gap:5px}}
 @media(max-height:710px) and (orientation:landscape){footer{top:16%;bottom:auto}#notice{top:auto;bottom:18%}}
 @media(max-width:600px) and (orientation:landscape){footer{gap:4px;padding:4px;font-size:11px}#meter{width:70px}nav button{padding:8px 5px;font-size:10px}.pin span{font-size:10px}.mark{width:22px;height:22px}}
 </style>
