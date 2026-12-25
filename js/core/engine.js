@@ -50,12 +50,14 @@ const phone=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0&
 document.documentElement.classList.toggle('phone',phone)
 const lowMemory=phone&&navigator.deviceMemory>0&&navigator.deviceMemory<=4
 let quality=lowMemory?1:2,frameDeadline=0,sampleStart=0,draws=0,goodSamples=0
-const T=THREE,world=new T.Scene(),cam=new T.PerspectiveCamera(74,innerWidth/innerHeight,.045,230),gpu=new T.WebGLRenderer({antialias:!phone,canvas:$('#land')})
+const T=THREE,world=new T.Scene(),cam=new T.PerspectiveCamera(74,innerWidth/innerHeight,.045,230),gpu=new T.WebGLRenderer({antialias:true,canvas:$('#land')})
 gpu.shadowMap.enabled=true;gpu.shadowMap.type=T.PCFSoftShadowMap;gpu.shadowMap.autoUpdate=false;gpu.shadowMap.needsUpdate=true
+// 휴대폰은 화질 단계(quality 0~2)에 따라 화면 1칸당 1 / 1.35 / 1.75 픽셀로 그린다. 1보다 낮추면 풍경이 네모나게 깨져 보인다.
+// 둘째 배열은 화면 전체 픽셀 수 상한이다 (태블릿처럼 큰 화면에서 지나치게 무거워지지 않도록).
 function size(){
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
  const pixels=innerWidth*innerHeight
- const ratio=phone?Math.min(devicePixelRatio,[.82,1.2,1.5][quality],Math.sqrt([440000,720000,1100000][quality]/pixels)):Math.min(Math.max(devicePixelRatio,1.15),2,2560/innerWidth,Math.sqrt(3900000/pixels))
+ const ratio=phone?Math.min(devicePixelRatio,[1,1.35,1.75][quality],Math.sqrt([440000,820000,1400000][quality]/pixels)):Math.min(Math.max(devicePixelRatio,1.15),2,2560/innerWidth,Math.sqrt(3900000/pixels))
  gpu.setDrawingBufferSize(innerWidth,innerHeight,ratio)
  sampleStart=draws=goodSamples=0
 }

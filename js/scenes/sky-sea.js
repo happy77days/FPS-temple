@@ -88,7 +88,9 @@ c=mix(c,vec3(.96,.965,.948),clamp(foam*(.64+.48*turbulent),0.,1.));
 gl_FragColor=vec4(c,1.);}`,{shore:{value:foamTex}})
 sea.frustumCulled=false
 // shared reflection of scenery
-const reflectTarget=new T.WebGLRenderTarget(phone?384:640,phone?230:384,{type:phone?T.UnsignedByteType:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),rcam=cam.clone(),reflMatrix=new T.Matrix4()
+// 휴대폰은 화면 방향에 맞춰 긴 쪽을 384 로 한다. 세로 화면에서 가로 모양 그림을 쓰면 반사가 위아래로 늘어나 뭉개진다.
+const mirrorSize=()=>phone?(innerWidth<innerHeight?[230,384]:[384,230]):[640,384]
+const reflectTarget=new T.WebGLRenderTarget(...mirrorSize(),{type:phone?T.UnsignedByteType:T.HalfFloatType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter}),rcam=cam.clone(),reflMatrix=new T.Matrix4()
 const reflectVars={reflection:{value:reflectTarget.texture},rp:{value:reflMatrix}}
 const pool=shaderMesh(new T.PlaneGeometry(8,6),'',`
 uniform mat4 rp;uniform sampler2D reflection;
@@ -107,6 +109,7 @@ pool.rotation.x=-pi/2;pool.position.set(-6,-.24,2);pool.renderOrder=1
 
 
 let lastMirror=-1,mirroredAt=new T.Vector3(199,199,199),mirroredDirection=new T.Vector3()
+addEventListener('resize',()=>{const [w,h]=mirrorSize();if(reflectTarget.width!==w){reflectTarget.setSize(w,h);lastMirror=-1}})
 function animateCoast(t){
 seconds.value=t*.001;sky.position.copy(cam.position)
 if(phone&&quietHall&&sanctuary.angle===0){lastMirror=-1;return}

@@ -70,7 +70,9 @@ function pineSprays(root,group,sz){
     }
   }
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
-  const mat=new T.MeshStandardMaterial({map:tex,alphaTest:.3,side:T.DoubleSide,roughness:1,emissiveMap:tex,emissive:0x5c5c50})
+  // 잘라 낸 솔잎 가장자리가 멀리서 계단 모양으로 깨져 보이지 않도록, 가장자리 한 픽셀을 반투명으로 계산해
+  // 안티에일리어싱(alphaToCoverage)이 부드럽게 섞도록 한다. 아래 onBeforeCompile 의 alphatest 교체와 한 쌍이다.
+  const mat=new T.MeshStandardMaterial({map:tex,alphaTest:.3,alphaToCoverage:true,side:T.DoubleSide,roughness:1,emissiveMap:tex,emissive:0x5c5c50})
   mat.onBeforeCompile=shader=>{
     shader.uniforms.pineWind=pineWind
     // 판이 심긴 자리는 모델과 똑같이 움직이고, 솔잎 끝(판의 위쪽)만 조금 더 빠르게 떤다.
@@ -83,6 +85,10 @@ function pineSprays(root,group,sz){
       mvPosition.xyz+=(viewMatrix*vec4(pineMove,0.)).xyz;
       gl_Position=projectionMatrix*mvPosition;
     }`)
+    shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
+    float pineEdge=smoothstep(alphaTest,alphaTest+max(fwidth(diffuseColor.a),.0001),diffuseColor.a);
+    if(pineEdge==0.)discard;`).replace('#include <opaque_fragment>',`#include <opaque_fragment>
+    gl_FragColor.a=pineEdge;`)
   }
   // 잎 삼각형 고르기: 텍스처를 작게 그려 삼각형 중심의 색을 읽는다. 갈색(줄기·가지)은 뺀다.
   const pick=document.createElement('canvas');pick.width=pick.height=256
