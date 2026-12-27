@@ -31,7 +31,7 @@
 | 법당 절하는 동작(마루에 얹는 손 자세와 손 그림자 포함), 방석에 앉기와 일어서기, 나가기 버튼 | `js/missions/7-9-sanctuary.js` | `pray`, `restPalm`, `palmShadows`, `sit`, `riseThen`, `leave`, `tick` 의 `bow` · `sit` · `rise` |
 | 십이지신 석상, 돌다리 모델 | `js/missions/3-zodiac.js` | `installScene`, `rawModels` |
 | 대웅전 정면(기단, 계단, 문, 처마)과 법당 내부 | `js/missions/7-9-sanctuary.js` | `sanctuary`, `loadRoom`, `furnish` |
-| 손 모델과 손 자세, 손목에서 이어지는 팔(방향·굵기·팔꿈치 자리) | `js/core/hands.js` | `fitHands`, `soften`, `armGLSL`, `armAxes`, `armCuts`, `armSwell`, `armLead`, `updateArms` |
+| 손 모델과 손 자세 | `js/core/hands.js` | `fitHands`, `soften` |
 
 ### 미션
 
