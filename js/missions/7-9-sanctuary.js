@@ -10,7 +10,7 @@
 //     7. 가구 배치                         (furnish: 방석 mats, 연등, 불상, 향로, 목탁)
 //     8. 미션 9 목탁                       (drumStart, beat, drumTick, leaveDrum)
 //     9. 들어가기와 실내 이동               (arrive, approachInside, cross, 버튼 hallBar, 나가기 leave)
-//    10. 미션 7 절 pray(), 미션 8 향 light(), 방석에 앉기 sit() · 일어서기 riseThen()
+//    10. 미션 7 절 pray() · 마루에 얹는 손 자세 restPalm() · 손 그림자 palmShadows, 미션 8 향 light(), 방석에 앉기 sit() · 일어서기 riseThen()
 //    11. 실내 클릭 판정                    (click, canStand)
 //    12. 매 프레임 진행 tick()             (task 별: ascent 계단 오르기, door 문 통과, stairs 내려가기,
 //                                          approach 걸어가기, bow 절, incense 향, drum 목탁, stand 목탁 뒤 일어서기,
@@ -727,6 +727,29 @@ $('#leaveDrum').onclick=leaveDrum
     begin('bow');prepareHands('prayer');hands.scale.setScalar(1)
     px=X+x;pz=Z+z;yaw=Math.atan2(-x,D+z);pitch=0
  }
+ // 절할 때 손바닥을 마루에 얹은 자세 (오른손, 몸이 -z 를 볼 때 기준. 왼손은 좌우를 뒤집어 쓴다).
+ //   turn: 손끝을 몸 안쪽으로 돌린 각도.
+ //   tip, roll: 손 모델을 바닥에 내려놓으면 저절로 얹히는 기울기. 새끼손가락 쪽 손날과 엄지 끝이 바닥에 닿는다.
+ //   lift: 그 자세에서 모델의 가장 낮은 점이 마루에 닿는 높이. 모델에서 직접 재므로 각도를 바꿔도 손이 마루 밑으로 들어가지 않는다.
+ let palmRest
+ function restPalm(){
+    if(palmRest)return palmRest
+    const turn=.4,tip=.03,roll=.22
+    const about=(x,y,z,angle)=>new T.Quaternion().setFromAxisAngle(V(x,y,z),angle)
+    const q=about(0,1,0,turn-pi/2).multiply(about(0,0,1,pi/2+tip)).multiply(about(0,1,0,roll))
+    let low=Infinity
+    const p=V()
+    for(const mesh of activeHands.flat[0].children){
+      const a=mesh.geometry.attributes.position
+      for(let i=0;i<a.count;i++)low=Math.min(low,p.fromBufferAttribute(a,i).applyQuaternion(q).y)
+    }
+    return palmRest={q,lift:.002-low,turn}
+ }
+ // 손 밑 그림자 두 장. 손이 마루에 가까워질수록 진해져서 손바닥이 마루에 얹힌 것이 보인다. 절하는 동안만 tick 의 bow 가 켠다.
+ const palmShadows=[1,-1].map(()=>{
+    const o=card(room,new T.MeshBasicMaterial({map:soft,color:0x140803,transparent:true,opacity:0,depthWrite:false}),0,.004,0,.31,.46)
+    o.rotation.x=-pi/2;o.visible=false;return o
+ })
  // 방석 18장의 자리 (furnish 의 Pad 배치와 같은 식). 지금 선 곳에서 가장 가까운 방석을 고른다.
  function nearestMat(){
     let best=null
@@ -865,15 +888,32 @@ $('#leaveDrum').onclick=leaveDrum
      const kneel=ease(1.7,2.8,h)-ease(5.9,7.1,h),bend=ease(2.7,3.8,h)-ease(4.9,6,h)
      const palms=ease(2.85,3.7,h)-ease(5,5.85,h),touch=ease(3.7,4.1,h)-ease(4.5,4.9,h)
      const reach=.4*bend
-     // 다 엎드렸을 때 눈높이는 마루에서 0.25m(세로 화면 0.33m). 그때 손바닥이 마루 바로 위에 놓이는 깊이.
-     const palmZ=-(.216+.08*narrow)/.932
-     camera(px+sin(yaw)*reach,Y+1.405-.05*nod-.62*kneel-(.5-.08*narrow)*bend-.035*touch,pz-cos(yaw)*reach,yaw,-.2*nod-.1*kneel*(1-bend)-1.2*bend-.06*touch)
-     for(const [arm,s] of [[right,1],[left,-1]]){
-       // 합장한 손(가슴 앞)에서 바닥을 짚은 손까지 palms 로 섞는다.
+     // eye: 마루에서 잰 눈높이. 다 엎드리면 0.25m(세로 화면 0.33m). tilt: 고개 숙인 각도.
+     const eye=1.405-.05*nod-.62*kneel-(.5-.08*narrow)*bend-.035*touch,tilt=-.2*nod-.1*kneel*(1-bend)-1.2*bend-.06*touch
+     camera(px+sin(yaw)*reach,Y+eye,pz-cos(yaw)*reach,yaw,tilt)
+     // 손바닥은 마루 위 정해진 자리(선 곳에서 앞으로 ahead, 좌우로 side)에 얹히고, 이마를 숙였다 드는 동안에도 그 자리에 머문다.
+     // 손은 카메라에 붙어 있어서 그대로 두면 고개를 숙일 때 함께 마루 밑으로 내려간다. 그래서 손 위치를 고개 숙임과 무관한
+     // 수평 좌표(눈 기준, x 오른쪽 · y 위 · z 뒤)로 계산한 뒤 카메라 기준으로 바꿔 넣는다. upright: 카메라→수평, level: 수평→카메라.
+     const rest=restPalm(),side=.17-.09*narrow,ahead=.46+.03*narrow
+     const upright=new T.Quaternion().setFromAxisAngle(V(1,0,0),tilt),level=upright.clone().invert()
+     // land: 합장한 손(가슴 앞, 0)에서 마루에 얹은 손(1)까지. palms 보다 먼저 1 이 되어 손을 먼저 짚고 몸을 마저 숙이며, 일어날 때는 손을 나중에 뗀다.
+     const land=ease(0,.8,palms)
+     const hand=V(-.00135,-.128-.46*(1-raise),-.372).applyQuaternion(upright).lerp(V(side,rest.lift-eye,reach-ahead),land)
+     // 내려가는 도중에도 마루 밑으로 들어가지 않게 막는다. 덜 눕힌 손은 손목 쪽이 더 낮으므로 그만큼(최대 6cm) 여유를 둔다.
+     hand.y=Math.max(hand.y,rest.lift+.06*(1-land)-eye)
+     const at=hand.clone().applyQuaternion(level)
+     const turned=new T.Quaternion().setFromAxisAngle(V(1,0,0),-.36-.18*(1-raise)).slerp(level.multiply(rest.q),land)
+     // 그림자는 손 바로 아래 마루에 깔고, 손이 마루에서 14cm 안으로 들어오면 나타난다.
+     const near=land*(1-ease(0,.14,hand.y+eye-rest.lift))
+     ;[[right,1],[left,-1]].forEach(([arm,s],i)=>{
        arm.pose(palms>.12?'flat':'prayer')
-       arm.position.set(s*(-.00135+(.17-.09*narrow)*palms),-.128-.46*(1-raise)+.118*palms,-.372+(palmZ+.372)*palms)
-       arm.rotation.set(-.36-.18*(1-raise)-.2*palms,-s*1.2*palms,s*.13*palms)
-     }
+       arm.position.set(s*at.x,at.y,at.z)
+       arm.quaternion.set(turned.x,s*turned.y,s*turned.z,turned.w)
+       const shadow=palmShadows[i]
+       shadow.visible=near>0;shadow.material.opacity=.9*near
+       shadow.position.set(cam.position.x-X+cos(yaw)*s*hand.x-sin(yaw)*hand.z,.004,cam.position.z-Z+sin(yaw)*s*hand.x+cos(yaw)*hand.z)
+       shadow.rotation.z=-yaw+s*rest.turn
+     })
      if(h>7.85){hallBow=true;update();finish();chime(528);msg('절을 올렸습니다. 평안한 하루가 되기를 기원합니다')}
    }else if(task==='sit'){
      // 무릎을 굽히며 몸을 앞으로 숙였다가, 방석에 닿으면 허리를 편다. 앉은 눈높이는 마루에서 0.8m.
