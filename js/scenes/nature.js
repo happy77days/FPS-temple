@@ -115,6 +115,10 @@ function pineSprays(root,group,sz){
   if(!spots.length)return
   const count=phone?560:980,sprays=new T.InstancedMesh(new T.PlaneGeometry(1,.5),mat,count)
   const dummy=new T.Object3D(),tint=new T.Color()
+  // 밑동과 뿌리(나무 높이의 15% 아래)에는 심지 않는다. 뿌리의 이끼 무늬가 잎으로 뽑혀서, 밑동이 마당에 걸친 나무는
+  // 솔잎 다발이 돌바닥을 뚫고 솟아 보였다. 가장 낮은 가지는 높이의 25% 부근이라 가지의 솔잎은 그대로다.
+  // 뽑는 순서(random)는 그대로 두고 맨 끝에서 건너뛰므로 나머지 다발의 자리와 색은 변하지 않는다. planted: 실제로 심은 수.
+  let planted=0
   for(let i=0;i<count;i++){
     // 넓은 삼각형일수록 자주 뽑히도록 누적 넓이에서 이분 탐색한다.
     const want=random()*total
@@ -127,10 +131,13 @@ function pineSprays(root,group,sz){
     if(i%3)dummy.rotation.set(random()*.9-.45,random()*pi,random()*.5-.25)
     else dummy.rotation.set(-pi/2+random()*.8-.4,random()*pi*2,random()*.6-.3,'YXZ')
     dummy.scale.setScalar(.085+random()*.105)
-    dummy.updateMatrix();sprays.setMatrixAt(i,dummy.matrix)
+    dummy.updateMatrix()
     const light=.74+.42*random()+.16*dummy.position.y/sz.y
-    sprays.setColorAt(i,tint.setRGB(light*(.94+.12*random()),light,light*(.86+.2*random())))
+    tint.setRGB(light*(.94+.12*random()),light,light*(.86+.2*random()))
+    if(dummy.position.y<sz.y*.15)continue
+    sprays.setMatrixAt(planted,dummy.matrix);sprays.setColorAt(planted++,tint)
   }
+  sprays.count=planted
   // 바람에 움직인 만큼 여유를 두어, 화면 가장자리에서 솔잎이 갑자기 사라지지 않게 한다.
   sprays.computeBoundingSphere();sprays.boundingSphere.radius+=.06
   group.add(sprays)
