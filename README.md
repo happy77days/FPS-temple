@@ -23,9 +23,9 @@
 | 마당 돌바닥 | `js/scenes/courtyard.js` | `groundMat`, `paving` |
 | 연못, 비단잉어, 폭포, 물안개, 다리 높이 | `js/scenes/pond.js` | `swimKoi`, `fall`, `mist`, `bridge` |
 | 대웅전 지붕 | `js/scenes/daeungjeon.js` | `loadDaeung` |
-| 마당 위 연등 줄 | `js/scenes/courtyard-lanterns.js` | `lamp`, `colors` |
+| 마당 위 연등 줄(모양, 색, 바람에 흔들리는 세기) | `js/scenes/courtyard-lanterns.js` | `lamp`, `colors`, `lanternSwayGLSL`, `hung` |
 | 바위, 절벽, 소나무, 난간, 돌그릇, 거북 | `js/scenes/nature.js` | `loadNature`, `pineSprays`, `pineMaterial` |
-| 바람에 흔들리는 소나무, 연등, 소원 종이 | `js/scenes/nature.js`, `js/missions/2-lantern.js` | `pineSwayGLSL`, `swayLanterns`, `flutterTags` |
+| 바람에 흔들리는 소나무, 거치대 연등, 소원 종이 | `js/scenes/nature.js`, `js/missions/2-lantern.js` | `pineSwayGLSL`, `swayLanterns`, `flutterTags` |
 | 미션 도중 화면 멈춤 방지(셰이더·텍스처를 시작 화면에서 미리 준비) | `js/main.js` | `prepareShaders` |
 | 휴대폰 화질(화질 단계별 해상도, 계단 현상 방지) | `js/core/engine.js` | `size`, `mobileFrame` |
 | 법당 절하는 동작, 방석에 앉기와 일어서기, 나가기 버튼 | `js/missions/7-9-sanctuary.js` | `pray`, `sit`, `riseThen`, `leave`, `tick` 의 `bow` · `sit` · `rise` |
