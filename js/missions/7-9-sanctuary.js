@@ -741,7 +741,9 @@ $('#leaveDrum').onclick=leaveDrum
     const p=V()
     for(const mesh of activeHands.flat[0].children){
       const a=mesh.geometry.attributes.position
-      for(let i=0;i<a.count;i++)low=Math.min(low,p.fromBufferAttribute(a,i).applyQuaternion(q).y)
+      // 손목 아래(팔 구간)는 셰이더가 팔꿈치 쪽으로 들어 올리므로 재지 않는다.
+      const part=mesh.geometry.attributes.arm
+      for(let i=0;i<a.count;i++)if(!part.getX(i))low=Math.min(low,p.fromBufferAttribute(a,i).applyQuaternion(q).y)
     }
     return palmRest={q,lift:.002-low,turn}
  }

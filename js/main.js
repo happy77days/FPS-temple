@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════
 // 프레임 루프와 시작
-//   frame(t): 매 프레임 순서 = 잉어 → 바람(소나무·마당 연등 줄·거치대 연등) → 법당 tick → 이동/표식/손동작 → LOD → 소리 → 반사 → 렌더
+//   frame(t): 매 프레임 순서 = 잉어 → 바람(소나무·마당 연등 줄·거치대 연등) → 법당 tick → 이동/표식/손동작 → 팔 → LOD → 소리 → 반사 → 렌더
 //   prepareShaders(): 시작 화면에서 셰이더를 미리 만든다 (boot.js 가 첫 장면을 그린 직후 부른다).
 //   마지막 줄에서 법당 준비를 시작하고 dawn.seal() 로 로딩 집계를 닫는다.
 // ═══════════════════════════════════════════════════════════════
@@ -12,6 +12,7 @@ if(!sanctuary.tick(t,dt)){
 if(!mode||mode===3)move(dt)
 if(!mode)hud();else if(mode===3){drawmap()}else handMotion(t)
 }
+updateArms()
 updateDetails()
 mixWater()
 let show=hands.visible;hands.visible=false;animateCoast(t);hands.visible=show;sanctuary.render()}
