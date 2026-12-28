@@ -77,7 +77,7 @@ html.phone #walk #hint{min-height:42px}
 @media(orientation:landscape) and (max-height:500px){html.phone #walk #hint{max-width:42vw}}
 
 </style>
-<div id=walk hidden><canvas id=land></canvas><div id=cross></div><canvas width=480 height=480 id=map></canvas><div id=toolbar><button onclick="helpWalk()">조작법</button></div><button id=hint></button></div>
+<div id=walk hidden><canvas id=land></canvas><div id=cross></div><canvas width=480 height=480 id=map></canvas><div id=toolbar><button onclick="rehab.begin()">웹캠 재활</button><button onclick="helpWalk()">조작법</button></div><button id=hint></button></div>
 <style>
 #playBar[hidden],#playBar [hidden],body[data-mode] .wp,body[data-mode] #hint,body[data-mode] #toolbar,body[data-mode]:not([data-mode="3"]) #map,body[data-mode]:not([data-mode="3"]) #cross{display:none!important}
 #playBar{z-index:4;position:fixed;bottom:3.6%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:15px;padding:9px 12px 9px 20px;background:#101b1af0;backdrop-filter:blur(12px);border-radius:24px;border:1px solid #f9d39460;white-space:nowrap;box-shadow:0 5px 30px #0004}
@@ -139,6 +139,99 @@ dialog:has(#wishForm){max-height:90dvh;overflow:auto}
 @media(max-height:540px){#dawnBoot .heading{top:6vh}#dawnBoot .meter{bottom:max(3vh,env(safe-area-inset-bottom))}#dawnBoot .track{margin:5px 0 9px}#dawnBoot .row{text-shadow:0 1px 4px #061516}#dawnBoot .disk{top:55%}#dawnBoot .coast{height:89%}#dawnBoot{background:linear-gradient(#18343e,#e9ae84 58%,#344f53 59%,#0a1e24 89%)}}
 @media(max-height:540px){#dawnBoot:before{bottom:11%}#dawnBoot .disk{top:52%;width:12vh}}
 </style>
+<style>
+/* ── 재활 모드 (웹캠 재활 산책) ── 화면 요소는 js/rehab/ui.js 가 만든다. 남색 판, 금색 테두리와 알약 버튼, 초록 인식 배지. */
+#dawnBoot .starts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#dawnBoot #rehabStart{background:#14323a;color:#ffe9bd;box-shadow:inset 0 0 0 1.5px #ffdfa6}
+#dawnBoot #rehabStart:hover{background:#1f4650}
+body.rehab #playBar,body.rehab .wp,body.rehab #hint,body.rehab #toolbar,body.rehab #hallBar,body.rehab #drumUI,body.rehab #cross,body.rehab #missionTip,body.rehab #belly:after{display:none!important}
+body.rehab #map{pointer-events:none}body.rehab #land{cursor:default}
+#rehab{position:fixed;inset:0;z-index:20;pointer-events:none;font-size:clamp(14px,1.45vw,19px);line-height:1.4;color:#fff6dc;--navy:#0e1828f0;--line:#e2c27a;--gold:#f6d98f}
+#rehab[hidden],#rehab [hidden]{display:none!important}
+#rehab strong{font:inherit;font-weight:700;letter-spacing:0}#rehab small{display:inline;font-size:.8em;letter-spacing:0;margin:0}#rehab b,#rehab em{color:inherit;font-style:normal}
+#rehab svg{width:1.5em;height:1.5em;stroke:none;fill:currentColor}
+#rehab p{margin:.45em 0}
+#rehab button{pointer-events:auto;min-height:46px;padding:.6em 1.3em;font-size:1em;font-weight:700;color:#fff6dc;background:#101c2e;border:1.5px solid var(--line);border-radius:999px;backdrop-filter:none;filter:none}
+#rehab button:hover,#rehab button:focus-visible{background:#1c2c45;color:#fff}
+#rehab button.gold{background:var(--gold);border-color:var(--gold);color:#2b2110}#rehab button.gold:hover,#rehab button.gold:focus-visible{background:#ffe9b5;color:#2b2110}
+#rehab button:disabled{opacity:.45;cursor:default}
+#rehab button.rz-hot{outline:3px solid #fff;outline-offset:3px}
+#rzFade{position:absolute;inset:0;background:#05090f;opacity:0;transition:opacity .28s}#rzFade.on{opacity:1}
+#rzTop{position:absolute;top:calc(3.5% + 54px);right:3%;display:flex;gap:10px}#rehab #rzStop{font-size:1.15em;padding:.6em 1.5em;box-shadow:0 3px 14px #0006}
+#rzDest,#rzIdle,#rzBar,#rzCard,#rzPrompt{position:absolute;left:50%;transform:translateX(-50%);background:var(--navy);border:1.5px solid var(--line);box-shadow:0 5px 24px #0007}
+#rzDest{top:calc(3.5% + 54px);display:flex;align-items:center;gap:1.2em;padding:.6em .8em .6em 1.2em;border-radius:16px;white-space:nowrap}
+#rehab #rzDest small{display:block;color:var(--gold)}#rehab #rzDest strong{display:block;font-size:1.25em}#rzDest span{font-size:.85em;color:#dfe5ee}
+#rzIdle{top:34%;padding:.8em 1.6em;border-radius:16px;text-align:center}#rehab #rzIdle strong{display:block;color:var(--gold);font-size:1.15em}
+#rzBar{bottom:4%;display:flex;align-items:center;gap:1.1em;width:min(56vw,740px);padding:.7em 1.1em .7em .7em;border-radius:5em 18px 18px 5em}
+#rzPad{position:relative;flex:none;width:8.4em;height:8.4em;margin:-1.5em 0;border-radius:50%;background:#0a1220;border:1.5px solid var(--line)}
+#rzPad i{position:absolute;left:50%;top:50%;display:grid;justify-items:center;font-style:normal;color:#cfd3da;transition:color .15s,scale .15s}
+#rehab #rzPad em{font-size:.78em;font-weight:700}
+#rzPad [data-dir=F]{transform:translate(-50%,-50%) translateY(-2.5em)}#rzPad [data-dir=B]{transform:translate(-50%,-50%) translateY(2.5em)}
+#rzPad [data-dir=L]{transform:translate(-50%,-50%) translateX(-2.7em)}#rzPad [data-dir=R]{transform:translate(-50%,-50%) translateX(2.7em)}
+#rzPad [data-dir=L] svg{rotate:-90deg}#rzPad [data-dir=R] svg{rotate:90deg}#rzPad [data-dir=B] svg{rotate:180deg}
+#rzPad i.preview{color:var(--gold)}#rzPad i.active{color:#ffd24a;scale:1.18;filter:drop-shadow(0 0 7px #ffc83d)}
+#rehab #rzPad b{position:absolute;left:50%;top:50%;width:1.2em;height:1.2em;margin:-.6em;border-radius:50%;background:#b99a55}
+#rzGuide{flex:1;min-width:0}#rehab #rzGuide strong{display:block;font-size:1.2em}#rzGuide>span{display:block;font-size:.9em;color:#dfe5ee}
+.rz-progress{display:flex;align-items:center;gap:.8em;margin-top:.45em}.rz-progress label{flex:none;font-size:.8em;color:var(--gold)}
+.rz-progress i,.rz-count i{display:block;flex:1;height:8px;border-radius:8px;background:#fff3;overflow:hidden}
+#rehab .rz-progress b,#rehab .rz-count i b{display:block;height:100%;width:0;border-radius:8px;background:var(--gold);transition:width .3s}
+#rehab #rzAuto{flex:none;min-height:40px;padding:.4em 1em;font-size:.9em}
+#rzCamHome{position:absolute;left:3%;bottom:4%}
+#rehab:has(#rzMission:not([hidden])) #rzCamHome{bottom:calc(4% + 7.6em)}
+#rzCam{position:relative;width:clamp(140px,15vw,230px);border:2px solid var(--line);border-radius:14px;background:#0a1220;box-shadow:0 5px 24px #0007}
+#rzCam.boxed{width:100%;max-width:300px;margin:.6em auto 0}
+#rzCam canvas{display:block;width:100%;aspect-ratio:4/3;border-radius:12px}
+.rz-badge{position:absolute;top:0;left:50%;transform:translate(-50%,-55%);white-space:nowrap;padding:.2em .9em;border-radius:999px;font-size:.8em;font-weight:700;background:#1d6a43;color:#e3ffe9;border:1px solid #7fe0a6}
+.rz-badge[data-tone=wait]{background:#5a4718;color:#ffe9b0;border-color:#e2c27a}.rz-badge[data-tone=warn]{background:#7a2b23;color:#ffe1d9;border-color:#ff9d8a}
+#rzPanel{position:absolute;inset:0;display:grid;place-items:center;padding:2vh 2vw;background:#060b13a8;pointer-events:auto}
+.rz-card{width:min(94vw,40em);max-height:96dvh;overflow:auto;padding:1.3em 1.6em;text-align:center;background:var(--navy);border:1.5px solid var(--line);border-radius:20px;box-shadow:0 8px 40px #000a}
+.rz-card.wide{width:min(96vw,56em)}
+#rehab h3{margin:0 0 .6em;font:700 1.5em Batang,serif;letter-spacing:.03em;color:var(--gold)}
+.rz-two{display:grid;grid-template-columns:1fr 1fr;gap:1.2em;align-items:center;margin:.5em 0}.rz-camslot{min-width:0}
+.rz-form label{display:block;margin:.7em 0 .3em;text-align:left;font-size:.9em;color:var(--gold)}
+.rz-pick{display:flex;gap:.5em}.rz-pick button{flex:1}
+.rz-say{font-size:1.15em;font-weight:700}.rz-small{font-size:.82em;color:#cfd6e2}.rz-big{font-size:1.3em;font-weight:700}#rehab p.gold{color:var(--gold)}
+.rz-label{color:#cfd6e2}.rz-huge{font:700 3em Georgia,serif;color:var(--gold)}#rehab p.rz-huge{margin:0}
+.rz-actions{display:flex;gap:.7em;justify-content:center;flex-wrap:wrap;margin-top:1em}
+.rz-left{text-align:left}.rz-left button{margin-top:.6em}
+.rz-steps ol{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:.5em;margin:0 0 .9em;padding:0}
+.rz-steps li{display:flex;align-items:center;gap:.5em;padding:.5em .7em;border:1px solid #fff3;border-radius:12px;text-align:left}
+#rehab .rz-steps li b,#rehab .rz-tabs b,#rehab .rz-mission b{display:grid;place-items:center;flex:none;width:1.7em;height:1.7em;border-radius:50%;background:#fff2;color:#fff}
+.rz-steps li.now{border-color:var(--gold);color:var(--gold)}.rz-steps li.done{border-color:#7fe0a6;color:#c5f7d8}#rehab .rz-steps li.done b{background:#1d6a43}.rz-steps li.skipped{opacity:.5;text-decoration:line-through}
+.rz-head{display:flex;align-items:center;justify-content:space-between;gap:1em;margin-bottom:.8em}#rehab .rz-head h3{margin:0;text-align:left}.rz-head .rz-pick{flex:none}
+.rz-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin-bottom:.7em}#rehab .rz-tabs button{border-radius:14px;white-space:normal}#rehab .rz-tabs .gold b{background:#2b211033;color:#2b2110}
+.rz-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em}
+#rehab .rz-mission{display:grid;grid-template-columns:auto 1fr;column-gap:.7em;align-items:center;justify-content:stretch;padding:.6em .9em;border-radius:14px;border-color:#fff4;text-align:left;white-space:normal;font-weight:400}
+#rehab .rz-mission b{grid-row:1/4}#rehab .rz-mission strong{font-size:1.05em}.rz-mission span{font-size:.85em;color:#cfd6e2}#rehab .rz-mission em{font-size:.85em;color:var(--gold)}
+#rehab .rz-mission.chosen{border-color:var(--gold);background:#2d2713;box-shadow:inset 0 0 0 2px var(--gold)}#rehab .rz-mission.chosen b{background:var(--gold);color:#2b2110}
+.rz-foot{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;margin-top:.9em;text-align:left}#rehab .rz-foot small{display:block;color:#cfd6e2}.rz-foot span{font-size:.9em;color:var(--gold)}.rz-foot .rz-actions{margin:0}
+.rz-shapes{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin:.3em 0 .6em}.rz-shapes div{padding:.5em .6em;border:1px solid #fff3;border-radius:12px;opacity:.5}
+.rz-shapes div.now{opacity:1;border-color:var(--gold);background:#2d271366}#rehab .rz-shapes strong{display:block;color:var(--gold)}.rz-shapes span{display:block;font-size:.82em}#rehab .rz-shapes small{display:block;color:#cfd6e2;font-size:.74em}
+#rehab .rz-fill{position:relative;overflow:hidden}.rz-fill:before{content:'';position:absolute;inset:0;background:#fff;opacity:.45;transform-origin:left;transform:scaleX(var(--p,0))}
+.rz-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin:.8em 0}.rz-stats div{padding:.6em;border:1px solid #fff3;border-radius:12px}.rz-stats label{display:block;font-size:.85em;color:#cfd6e2}#rehab .rz-stats b{display:block;font-size:1.4em;color:var(--gold)}
+.rz-list{max-width:32em;margin:.6em auto;padding-left:1.2em;text-align:left;font-size:.9em;line-height:1.6}
+#rzCard{top:calc(3.5% + 54px);display:flex;align-items:center;justify-content:space-between;gap:2.2em;min-width:min(92vw,31em);padding:.7em 1.3em;border-radius:16px;white-space:nowrap}
+#rehab #rzCard strong{display:block;font-size:1.3em}#rzCard span{font-size:.9em;color:var(--gold)}
+.rz-count{display:grid;grid-template-columns:auto auto;gap:.3em .9em;align-items:center}.rz-count label{font-size:.9em}#rehab .rz-count em{font-size:1.15em;font-weight:700;text-align:right}.rz-count i{grid-column:1/3}
+#rzPrompt{bottom:4%;display:flex;align-items:center;justify-content:space-between;gap:1em;width:min(94vw,56em);padding:.8em 1.3em;border-radius:16px}
+#rehab #rzPrompt strong{display:block;font-size:1.35em}#rzPrompt span{display:block;margin-top:.2em;font-size:.95em;color:var(--gold)}#rzPrompt button{flex:none}
+#rzStage{position:absolute;inset:0}
+.rz-ring{position:absolute;width:5.4em;height:5.4em;margin:-2.7em 0 0 -2.7em;border-radius:50%;border:3px dashed #fffc;display:grid;place-items:center;transition:border-color .2s,box-shadow .2s,opacity .2s}
+.rz-ring span{translate:0 3.6em;font-size:.82em;font-weight:700;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 8px #000}
+.rz-ring.rz-start{border-style:solid;border-color:#fff8}.rz-ring.dim{opacity:.6}
+.rz-ring.hot{opacity:1;border-style:solid;border-color:var(--gold);box-shadow:0 0 0 6px #f6d98f40,0 0 26px #f6d98f}
+.rz-line{position:absolute;height:0;border-top:3px dotted #f6d98fa0;transform-origin:left center}
+.rz-hand{position:absolute;width:3em;height:3em;margin:-1.5em 0 0 -1.5em;border-radius:50%;background:radial-gradient(#b4ffd4 0 20%,#35d583a8 23% 56%,#0000 59%);box-shadow:0 0 14px #5dffa5}
+.rz-hand[data-tone=warn]{filter:grayscale(1);opacity:.6}.rz-hand[data-tone=held]{box-shadow:0 0 16px 4px var(--gold)}
+.rz-hand:after,#rzCursor:after{content:'';position:absolute;inset:-.55em;border-radius:50%;background:conic-gradient(var(--gold) calc(var(--p,0)*360deg),#0000 0);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(farthest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px))}
+.rz-token{position:absolute;translate:-50% -50%;margin-top:-3.5em;padding:.25em .8em;border-radius:999px;background:var(--gold);color:#2b2110;font-size:.85em;font-weight:700;white-space:nowrap;box-shadow:0 2px 8px #0008}.rz-token.held{outline:2px solid #fff}
+#rzCursor{position:fixed;left:0;top:0;width:2.6em;height:2.6em;margin:-1.3em 0 0 -1.3em;border-radius:50%;border:3px solid #fff;background:#f6d98f66;box-shadow:0 0 10px #000c;z-index:5}
+@media(max-width:900px),(max-height:560px){#rzTop,#rzDest,#rzCard{top:calc(3.5% + 42px)}#rzBar{width:min(62vw,740px)}#rehab button{min-height:40px;padding:.5em 1em}}
+/* 세로 화면: 목적지 카드는 버튼 아래로 내리고, 미리보기는 조작 줄 위로 올린다 */
+@media(max-aspect-ratio:1/1){#rzDest,#rzCard{top:calc(3.5% + 104px);white-space:normal;min-width:92vw}#rzBar{width:94vw;bottom:calc(4% + 150px)}#rzCamHome{bottom:calc(4% + 150px + 11em)}#rzCam{width:120px}
+#rehab:has(#rzMission:not([hidden])) #rzCamHome{bottom:calc(4% + 9.5em)}.rz-two{grid-template-columns:1fr}.rz-grid{grid-template-columns:1fr 1fr}.rz-shapes,.rz-tabs{grid-template-columns:1fr}.rz-head{flex-wrap:wrap}
+#rzPanel{align-items:start;padding-top:calc(3.5% + 104px)}.rz-card{padding:1em;max-height:calc(98dvh - 3.5% - 104px)}#rzCard{gap:1em}.rz-count label{white-space:nowrap}}
+</style>
 <section id="dawnBoot" aria-label="게임 시작">
 <div class="disk"></div>
 <svg class="coast" aria-hidden="true" viewBox="0 0 1200 800" preserveAspectRatio="none">
@@ -161,7 +254,7 @@ dialog:has(#wishForm){max-height:90dvh;overflow:auto}
 </div>
 <div class="meter"><div class="row"><span role="status">사찰을 불러오는 중</span><b>0%</b></div>
 <div class="track" role="progressbar" aria-label="게임 준비" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><div></div></div>
-<button type="button" disabled autocomplete="off">게임 시작</button></div>
+<div class="starts"><button type="button" disabled autocomplete="off">게임 시작</button><button type="button" id="rehabStart" disabled autocomplete="off">웹캠 재활 산책</button></div></div>
 </section>
 <header><button id=brand onclick="go(0)"></button><button id=log onclick="journal()"></button><button class=round id=sound title="소리 켜기" onclick="waves()"></button><button class=round id=full title="전체 화면" onclick="fullscreen()"></button></header>
 <div id=notice role=status></div><footer></footer><nav></nav><dialog></dialog>
@@ -196,6 +289,12 @@ scenes/nature
 missions/4-sunrise
 missions/5-6-budai
 missions/7-9-sanctuary
+rehab/data
+rehab/tracker
+rehab/ui
+rehab/walk
+rehab/stages
+rehab/flow
 main
 `.trim().split(/\s+/)
 // 어느 파일이든 받지 못하면 일부 기능이 빠진 채 시작되지 않도록 바로 "다시 시도"를 보여 준다.

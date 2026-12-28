@@ -133,7 +133,9 @@ map.onclick=e=>{
 let mapState='',lastRoute=null
 function drawmap(){
   const completed=done()
-  const state=[px,pz,yaw,route.length,journey?.m,hoveredMission,completed.reduce((bits,v,i)=>v?bits|(1<<i):bits,0)].join('|')
+  // 재활 모드(js/rehab/flow.js)에서는 여섯 장소와 목적지까지의 길을 그린다.
+  const rz=window.rehab?.on?rehab:null,path=rz&&!route.length?rz.guide:route
+  const state=[px,pz,yaw,route.length,journey?.m,hoveredMission,completed.reduce((bits,v,i)=>v?bits|(1<<i):bits,0),rz?rz.mapKey():''].join('|')
   if(lastRoute===route&&mapState===state)return
   lastRoute=route;mapState=state
   const g=mc;g.clearRect(0,0,480,480);g.save();g.scale(2,2);g.translate(120,120);g.scale(7.8,7.8)
@@ -142,12 +144,17 @@ function drawmap(){
   g.fillStyle='#be835d';g.fillRect(-7.9,-13.4,10.25,6.6)
   g.fillStyle='#e4d3b4';g.fillRect(-7,-1,2,6)
   g.strokeStyle='#f4ddb980';g.lineWidth=.25;g.strokeRect(-7.9,-13.4,10.25,6.6)
-  if(route.length){
+  if(path.length){
     g.strokeStyle='#ffe9ad';g.lineWidth=.22;g.setLineDash([.39,.31])
-    g.beginPath();g.moveTo(px,pz);for(const [a,b] of route)g.lineTo(a,b);g.stroke();g.setLineDash([])
+    g.beginPath();g.moveTo(px,pz);for(const [a,b] of path)g.lineTo(a,b);g.stroke();g.setLineDash([])
   }
 
-  marks.forEach(([x,z],i)=>{
+  if(rz)for(const m of rz.mapMarks()){
+    g.fillStyle=m.done?'#88e3b8':'#ffd18a';g.strokeStyle=m.hot?'white':'#53351d';g.lineWidth=m.hot?.39:.14
+    g.beginPath();g.arc(m.x,m.z,phone?2.31:1.66,0,7);g.fill();g.stroke()
+    g.fillStyle='#281b12';g.font=phone?'bold 3.45px sans-serif':'bold 2.23px sans-serif';g.textAlign='center';g.fillText(m.label,m.x,m.z+(phone?1.21:.78))
+  }
+  else marks.forEach(([x,z],i)=>{
     g.fillStyle=completed[i+1]?'#88e3b8':i>5?'#fff1cc':'#ffd18a'
     const highlighted=journey?.m===i+1||hoveredMission===i+1
     g.strokeStyle=highlighted?'white':'#53351d';g.lineWidth=highlighted?.39:.14

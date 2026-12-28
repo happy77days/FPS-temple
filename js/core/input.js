@@ -4,11 +4,13 @@
 //   · 키보드 document.onkeydown (방향키 이동, E 상호작용, F 공양, H 안내, B 도감, R 입구, Esc)
 //   · 입구로 돌아가기 homeWalk(), 조작 안내 창 helpWalk()
 // ═══════════════════════════════════════════════════════════════
-function look(dx,dy){if(sanctuary.busy||mode&&mode!==3)return;yaw+=dx*.004;pitch=Math.min(1.39,Math.max(-1.39,pitch-dy*.004))}
-land.onpointerdown=e=>{if(mode===5){rubPointer(e,true);return}if(e.button!==0)return;land.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,n:0}}
-land.onpointermove=e=>{if(mode===5){rubPointer(e,false);return}if(!drag||drag.id!==e.pointerId)return
+function look(dx,dy){if(window.rehab?.on||sanctuary.busy||mode&&mode!==3)return;yaw+=dx*.004;pitch=Math.min(1.39,Math.max(-1.39,pitch-dy*.004))}
+// 재활 모드(js/rehab)에서는 화면을 눌러 걷거나 미션을 조작하지 않는다. 손 움직임과 화면의 버튼만 쓴다.
+land.onpointerdown=e=>{if(window.rehab?.on)return;if(mode===5){rubPointer(e,true);return}if(e.button!==0)return;land.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,n:0}}
+land.onpointermove=e=>{if(window.rehab?.on)return;if(mode===5){rubPointer(e,false);return}if(!drag||drag.id!==e.pointerId)return
 let dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.n+=abs(dx)+abs(dy);drag.x=e.clientX;drag.y=e.clientY;look(dx,dy)}
 land.onpointerup=e=>{
+if(window.rehab?.on){drag=null;return}
 if(mode===5){if(rub.id===e.pointerId)releaseRub();return}
 if(e.button!==0)return
 if(drag?.id===e.pointerId&&drag.n<7){

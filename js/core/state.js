@@ -47,7 +47,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 const done=()=>[false,coinDone||c>=3,lanternDone,found.length==12,sun,blessed,offered,hallBow,hallIncense,mokCount>0],count=()=>done().filter(Boolean).length
 function update(){
 window.syncBowlCoins?.()
-$('#log').innerHTML='산책 기록 <b>'+count()+' / 9</b>'
+$('#log').innerHTML=window.rehab?.on?rehab.logText():'산책 기록 <b>'+count()+' / 9</b>'
 if(window.walkReset)return;$('nav').innerHTML=names.map((n,i)=>'<button class="'+(s===i?'on':'')+'" onclick="go('+i+')">'+icon(i)+n+(done()[i]?' ✓':'')+'</button>').join('')
 }
 function msg(t){clearTimeout(note);$('#notice').textContent=t;note=setTimeout(()=>$('#notice').textContent='',2600)}
@@ -58,6 +58,7 @@ function modal(t,h){dlg.innerHTML='<h2>'+t+'</h2>'+h+btn('닫기','dlg.close()')
 
 
 function journal(){
+  if(window.rehab?.on){rehab.showResults();return}
   if(window.walkReset)walkReset()
   const partial=[c+'/3','미완료',found.length+'/12',...[4,5,6].map(i=>elapsed[i]?'진행 중 '+Math.floor(100*elapsed[i]/duration[i])+'%':'미완료'),'미완료','미완료',mokCount+'회']
   const rows=names.slice(1).map((name,i)=>{

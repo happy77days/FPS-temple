@@ -599,6 +599,8 @@ Vase:'assets/6a7c981ae96e8bcf.glb',
  let swing=1,inside=false,task='',since=0,origin,closeAt=0,angle=0,startAngle=0,incenseTime=0
  let openingCue=false,closingCue=false
  let hallGoal=0
+ // 재활 모드(js/rehab)의 "대웅전 문 열기": 계단을 오른 뒤 문 앞에 서서(latch) 두 손이 민 만큼(latchGoal 0~1) 문을 연다.
+ let wantLatch=false,latchGoal=0
  // seated: 방석에 앉아 있는 동안 참. afterRise: 일어선 뒤 이어서 할 일 (다른 버튼을 눌렀을 때).
  let seated=false,afterRise=null
 // 향상 좌표계에서 양손의 접점과 악기를 함께 움직인다.
@@ -677,11 +679,11 @@ function leaveDrum(){
 }
 $('#beatDrum').onclick=beat
 $('#leaveDrum').onclick=leaveDrum
- function arrive(m){
+ function arrive(m,latch=false){
    if(task||inside)return
    if(!ready){msg('법당 준비 중입니다');prepare();return}
    if(!window.temple||shrineModels.size!==Object.keys(packedShrine).length){msg('법당 준비 중입니다. 잠시 후 다시 눌러 주세요');return}
-   hallGoal=m===10?0:m
+   hallGoal=m===10?0:m;wantLatch=latch
    begin('ascent')
  }
  function approachInside(m,x=m===9?-.366:0,z=m===9?-2.93:m===7?-1.68:-2.59){
@@ -849,14 +851,29 @@ $('#leaveDrum').onclick=leaveDrum
      const eye=1.65+(Y-.015)*stride/7-.23*ease(0,7,steps)
      const look=.04-.62*approach+.29*ease(3.6,7,steps)
      camera(X+sway,eye+.017*plant+.017*sin(2*pi*approach)**2,Z+z,0,look-.011*plant)
-     if(steps===7){finish();cross()}
+     if(steps===7){
+       finish()
+       if(wantLatch){wantLatch=false;latchGoal=0;begin('latch');room.visible=true;swing=1;prepareHands('flat')}
+       else cross()
+     }
+   }else if(task==='latch'){
+     // 문 앞에 서서 두 손을 문에 댄 채, 재활 미션이 정해 주는 만큼만 문을 연다. 서는 자리와 손 모양은 door 의 처음 0.9초와 같다.
+     const reach=ease(.15,.97,h)
+     angle+=(latchGoal-angle)*(1-Math.exp(-dt*5))
+     if(abs(latchGoal-angle)<.002)angle=latchGoal
+     camera(X,Y+1.405,Z+1.17-.51*ease(0,.88,h),0,-.29)
+     hands.visible=true
+     for(const [arm,s] of [[right,1],[left,-1]]){
+       arm.position.set(s*(.105+.48*angle+.07*(1-reach)),-.193+.064*angle-.48*(1-reach),-.38-.132*reach-.21*angle*reach)
+       arm.rotation.set(-.29-.16*reach,-s*(1.2-.35*angle),s*(.13+.19*angle))
+     }
    }else if(task==='approach'){
      const [ox,oz,oa,ob,x,z,duration]=origin
      const f=ease(0,duration,h),a=hallGoal===12?pi:hallGoal===7||hallGoal===11?Math.atan2(X-x,D+z-Z):0
      px=ox+(x-ox)*f;pz=oz+(z-oz)*f
      const bob=.014*sin(2*pi*Math.hypot(px-ox,pz-oz)/.62)*sin(pi*f)
      camera(px,Y+1.405+bob,pz,oa+Math.atan2(sin(a-oa),cos(a-oa))*f,ob*(1-f)+(hallGoal===8?-.59:hallGoal===9?-.37:hallGoal===12?-.29:0)*f)
-     if(f===1){const target=hallGoal;hallGoal=0;finish();if(target===7)pray(x-X,z-Z);else if(target===9)drumStart();else if(target===11)sit();else if(target===12)cross();else light()}
+     if(f===1){const target=hallGoal;hallGoal=0;finish();if(target===7)pray(x-X,z-Z);else if(target===9){if(window.rehab?.on){yaw=0;pitch=-.37;rehab.reached()}else drumStart()}else if(target===11)sit();else if(target===12)cross();else light()}
    }else if(task==='door'){
      const dir=inside?-1:1,a=inside?pi:0,walk=ease(1.88,3.6,h)
      const reach=ease(.15,.97,h)-ease(1.46,2.17,h),push=ease(.86,1.95,h)
@@ -998,5 +1015,18 @@ $('#leaveDrum').onclick=leaveDrum
      outdoors.length=0
    }
  }
- return {render,leaveDrum,arrive,prepare,get ready(){return ready},get failed(){return failed},get shrineReady(){return prepare()},tick,click,cross,doorArea,get active(){return inside||!!task},get busy(){return !!task},get angle(){return angle},get task(){return task},get seated(){return seated}}
+ // 재활 모드에서 쓰는 연결 지점 (js/rehab/stages.js, flow.js)
+ //   latch: 문을 여는 정도 설정, latchReady: 문 앞에 섰는지, enter(): 문을 마저 열고 들어가기, quitLatch(): 그만두고 계단 아래로
+ //   drum(): 목탁 앞에 앉기, drumReady: 목탁을 들었는지, goDrum(): 법당 안에서 목탁 앞으로 걷기, leave(): 문 밖으로 나가기
+ const forRehab={
+   set latch(v){latchGoal=Math.max(0,Math.min(1,v))},
+   get latchReady(){return task==='latch'&&performance.now()-since>1000},
+   enter(){if(task!=='latch')return;task='';cross();if(task==='door')since-=880},
+   quitLatch(){if(task!=='latch')return;angle=latchGoal=0;room.visible=false;hands.visible=false;yaw=pi;pitch=-.05;task='stairs';since=performance.now();status()},
+   drum(){if(inside&&!task)drumStart()},
+   get drumReady(){return task==='drum'&&returnAt<0&&performance.now()-since>=1480},
+   goDrum(){approachInside(9)},leave,beat,
+   get inside(){return inside}
+ }
+ return Object.defineProperties({render,leaveDrum,arrive,prepare,get ready(){return ready},get failed(){return failed},get shrineReady(){return prepare()},tick,click,cross,doorArea,get active(){return inside||!!task},get busy(){return !!task},get angle(){return angle},get task(){return task},get seated(){return seated}},Object.getOwnPropertyDescriptors(forRehab))
 })()

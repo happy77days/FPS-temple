@@ -9,9 +9,10 @@
 - `js/scenes/` 눈에 보이는 풍경 (하늘·바다, 마당, 연못, 대웅전 지붕, 자연물)
 - `js/missions/` 미션. 파일 이름 앞 숫자가 미션 번호다. `flow.js`는 미션 시작과 종료 공통 처리
 - `js/core/` 이동, 입력, 화면 표식, 소리, 상태, 로더와 렌더러
+- `js/rehab/` 웹캠 재활 산책 (MediaPipe 로 팔 움직임을 읽어 걷고 두 손 미션을 한다). 기존 파일과는 `window.rehab?.on` 으로 감싼 몇 줄로만 이어져 있고, 꺼져 있으면 기존 게임에 영향이 없어야 한다
 - `index.html` 화면 뼈대와 CSS, 맨 끝에 스크립트 파일 목록과 로더
 
-`js/vendor/`와 `js/data/`는 열지 않는다. 한 줄이 수십만 자라 읽기 도구가 막힌다.
+`js/vendor/`와 `js/data/`는 열지 않는다. 한 줄이 수십만 자라 읽기 도구가 막힌다. `js/vendor/mediapipe/`는 MediaPipe Tasks Vision 1.5.0 배포 파일과 포즈 모델이다.
 
 ## 고칠 때 지킬 것
 
@@ -28,4 +29,4 @@ python -m http.server 8000 --bind 127.0.0.1     # 저장소 루트에서
 node tests/mobile.cjs                           # Chrome과 playwright-core 필요
 ```
 
-테스트는 모바일 화면으로 9개 미션을 끝까지 진행한다. playwright-core는 저장소 밖에 설치하고 `NODE_PATH`로 지정하면 저장소에 `node_modules`가 생기지 않는다.
+테스트는 모바일 화면으로 9개 미션을 끝까지 진행한다. 재활 모드를 고쳤으면 `node tests/rehab.cjs`(가짜 손목 좌표로 여섯 미션 진행, 약 4분)도 돌린다. playwright-core는 저장소 밖에 설치하고 `NODE_PATH`로 지정하면 저장소에 `node_modules`가 생기지 않는다.

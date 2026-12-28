@@ -102,6 +102,11 @@ function followPath(dt){
 }
 let journey=null
 const missionName=m=>m===10?'대웅전':names[m]
+// 미션별 도착 위치와 시선 [x, z, yaw, pitch]. i: 12지신 석상 번호. 재활 모드의 길 안내(js/rehab/walk.js)도 쓴다.
+function missionPose(m,i=0){
+  const poses=[null,[-6,2,pi/2,-1.08],[0,-2+Math.max(1.97,2.06/cam.aspect),0,-.099],[7.1,4-1.39*i,pi/2,-.14],[9.48,7.3,1.32,-.023],[bx,bz+Math.max(2.71,1.04/cam.aspect+.79),0,.055],[bx,bz+2.62,0,-.692]]
+  return poses[m]||[-2,-4.92,0,.04]
+}
 function visitMission(m,guardian,slot){
   hideMissionTip()
   if(dlg.open)dlg.close()
@@ -112,8 +117,7 @@ function visitMission(m,guardian,slot){
   if(mode)playExit()
   clearKeys()
   const i=guardian??Math.max(0,animals.findIndex((_,n)=>!found.includes(n)))
-  const poses=[null,[-6,2,pi/2,-1.08],[0,-2+Math.max(1.97,2.06/cam.aspect),0,-.099],[7.1,4-1.39*i,pi/2,-.14],[9.48,7.3,1.32,-.023],[bx,bz+Math.max(2.71,1.04/cam.aspect+.79),0,.055],[bx,bz+2.62,0,-.692]]
-  const [x,z,a,b]=poses[m]||[-2,-4.92,0,.04]
+  const [x,z,a,b]=missionPose(m,i)
   walkTo(x,z)
   if(!route.length)return
   journey={m,guardian,slot,x,z,a,b,settle:0,speed:0}
@@ -125,19 +129,23 @@ function approachMission(dt){
   if(!j)return
   const q=route[0],remaining=Math.hypot(j.x-px,j.z-pz)
   const heading=q&&remaining>1.45?Math.atan2(q[0]-px,pz-q[1]):j.a
-  const turn=heading-yaw,f=1-Math.exp(-dt*4.2)
+  // 재활 모드에서는 시선을 더 천천히 돌린다.
+  const calm=window.rehab?.on
+  const turn=heading-yaw,f=1-Math.exp(-dt*(calm?2:4.2))
   yaw+=Math.atan2(sin(turn),cos(turn))*f
   pitch+=((remaining>1.45?-.095:j.b)-pitch)*f
   if(q)followPath(dt)
   if(route.length)return
   j.settle+=dt
-  if(j.settle<.72&&Math.abs(Math.sin((yaw-j.a)/2))+Math.abs(pitch-j.b)>.026)return
+  if(j.settle<(calm?2.4:.72)&&Math.abs(Math.sin((yaw-j.a)/2))+Math.abs(pitch-j.b)>.026)return
   if(j.m>=7&&!sanctuary.ready){
     hint.textContent='법당을 준비하고 있습니다 · 취소 ×'
     if(sanctuary.failed){stopWalk();msg('법당 로딩을 다시 시도해 주세요')}
     return
   }
   stopWalk();yaw=j.a;pitch=j.b
+  // 재활 모드: 도착하면 기존 미션 대신 두 손 준비 화면으로 넘어간다 (js/rehab/flow.js).
+  if(window.rehab?.on&&rehab.arrive(j))return
   if(j.m>=7){sanctuary.arrive(j.m);return}
   startPlay(j.m)
   if(j.m===2&&j.slot!=null)showWish(j.slot)
@@ -194,6 +202,6 @@ let speed=(k('ShiftLeft')?5.6:3.45)*dt/Math.max(1,Math.hypot(f,r))
 let x=px+(sin(yaw)*f+cos(yaw)*r)*speed,z=pz+(-cos(yaw)*f+sin(yaw)*r)*speed
 if(can(x,pz))px=x;if(can(px,z))pz=z
 if(f||r)step+=speed*2.8
-cam.position.set(px+1.24*(mode===1?1:journey?.m===1?ease(0,1,1-Math.hypot(px+6,pz-2)/1.42):0),1.65+(abs(px+6)<.6?bridge(pz):0)+.026*sin(step),pz)
+cam.position.set(px+1.24*(mode===1?1:journey?.m===1?ease(0,1,1-Math.hypot(px+6,pz-2)/1.42):0),1.65+(abs(px+6)<.6?bridge(pz):0)+(window.rehab?.on?0:.026*sin(step)),pz)
 cam.rotation.set(pitch,-yaw,0,'YXZ');cam.updateMatrixWorld()
 }
