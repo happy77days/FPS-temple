@@ -11,7 +11,7 @@
 //   기준 자세와 두 손이 닿는 거리는 카메라 위치에 따라 달라지므로 저장하지 않고 접속할 때마다 다시 잰다.
 // ═══════════════════════════════════════════════════════════════
 window.rehab=(()=>{
- const KEY='FPS-temple:rehab:v1',D=rehabData,W=rehabWalk,U=rehabUI,S=rehabStage,K=rehabTracker
+ const KEY='FPS-temple:rehab:v1',D=rehabData,W=rehabWalk,U=rehabUI,S=rehabStage,K=rehabTracker,I=rehabIcons
  const save={severity:'mod',side:'L',mission:1,level:0,day:'',visited:[],sets:[]}
  const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
  try{Object.assign(save,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch{}
@@ -32,7 +32,11 @@ window.rehab=(()=>{
  const planned=()=>missionOf(save.mission)
  const doneSets=()=>save.sets.filter(s=>s.complete)
  const doneToday=id=>doneSets().some(s=>s.id===id)
- const pick=(act,value,label,chosen)=>'<button data-act="'+act+'" data-v="'+value+'" class="'+(chosen?'gold':'')+'">'+label+'</button>'
+ const check='<i class="rz-check">'+I.get('check')+'</i>'
+ // pick: 알약 모양 선택 버튼, option: 체크 원과 설명이 붙은 선택 칸
+ const pick=(act,value,label,chosen)=>'<button data-act="'+act+'" data-v="'+value+'" class="'+(chosen?'gold':'')+'">'+check+label+'</button>'
+ const option=(act,value,label,note,chosen)=>'<button data-act="'+act+'" data-v="'+value+'" class="rz-opt'+(chosen?' chosen':'')+'">'+check+'<strong>'+label+'</strong><span>'+note+'</span></button>'
+ const shapeCards=now=>'<div class="rz-shapes'+(now?' pick':'')+'">'+Object.entries(D.shapes).map(([name,s])=>'<div class="'+(name===now?'now':'')+'">'+I.get(name)+'<strong>'+name+'</strong><span>'+s.how+'</span><small>'+s.uses+'</small></div>').join('')+'</div>'
  const escNote='<p class="rz-small">화면의 즉시 멈춤 또는 키보드 Esc로 멈출 수 있어요.</p>'
 
  // ── 시작 설정 ──
@@ -49,16 +53,19 @@ window.rehab=(()=>{
   }).finally(()=>{if(on&&state==='setup'&&!over)drawSetup()})
  }
  function setupBadge(){
-  U.badge(camState==='ready'?handName()+'으로 이동합니다':camState==='error'?'카메라 꺼짐':K.camera?'동작 인식 준비 중':'카메라를 켜는 중',camState==='ready'?'ok':camState==='error'?'warn':'wait')
+  // 카메라가 준비되면 건강한 손이 화면 안에 잘 들어와 있는지도 알려 준다.
+  const hand=K.live?K.pose[healthy()]:null,fit=camState!=='ready'?'':!K.live?'사람이 보이지 않아요':!hand?.ok?handName()+'이 보이지 않아요':hand.edge?handName()+'이 화면 끝에 있어요':''
+  U.badge(fit||(camState==='ready'?handName()+'으로 이동합니다':camState==='error'?'카메라 꺼짐':K.camera?'동작 인식 준비 중':'카메라를 켜는 중'),fit||camState==='error'?'warn':camState==='ready'?'ok':'wait')
  }
  function drawSetup(){
-  U.panel(`<h3>두 손 재활 산책 준비</h3>
+  U.panel(`<h3>두 손 재활 산책 준비</h3><p class="rz-sub">편하게 앉아 내 몸에 맞는 기준을 맞춥니다</p>
 <div class="rz-two"><div class="rz-form">
-<label>난이도 선택</label><div class="rz-pick">${pick('sev','mod','중등도',save.severity==='mod')}${pick('sev','mild','경도',save.severity==='mild')}</div>
+<label>난이도 선택</label>${Object.entries(D.severities).map(([k,s])=>option('sev',k,s.name,s.help,save.severity===k)).join('')}
 <label>마비된 쪽</label><div class="rz-pick">${pick('side','L','왼쪽',save.side==='L')}${pick('side','R','오른쪽',save.side==='R')}</div>
-</div><div class="rz-camslot"></div></div>
-<p class="rz-say">${camState==='error'?camError:'두 팔을 탁자 위에 따로 놓고 편하게 앉아주세요.'}</p>
-<p class="rz-small">상체와 탁자 위의 두 손이 화면에 보이게 카메라를 맞춰 주세요. 영상은 이 기기 안에서만 쓰고, 저장하거나 보내지 않아요.</p>
+<label>${I.get('seat')}시작 자세 안내</label><p class="rz-tile">바퀴 없는 의자에 등 기대기 · 두 발은 바닥에 · 두 팔은 탁자 위에 따로</p>
+</div><div><div class="rz-camslot"></div>
+<p class="rz-small rz-camnote">상체와 두 손이 화면 안쪽에 넉넉히 보이게 맞춰 주세요. 손이 화면 끝에 걸리면 움직임을 읽지 못해요. 영상은 이 기기 안에서만 쓰고 저장하거나 보내지 않아요.</p></div></div>
+${camState==='error'?'<p class="rz-say">'+camError+'</p>':''}
 <div class="rz-actions"><button data-act="quit">일반 산책으로</button>${camState==='error'?'<button class="gold" data-act="retry">카메라 다시 켜기</button>':'<button class="gold" data-act="calib"'+(camState==='ready'?'':' disabled')+'>기준 자세 측정하기</button>'}</div>`,
   {sev(b){save.severity=b.dataset.v;store();drawSetup()},side(b){save.side=b.dataset.v;store();drawSetup()},
    calib(){state='calib';calibDone=0;W.calibStart(healthy());show()},retry:openCamera,quit:end})
@@ -67,7 +74,7 @@ window.rehab=(()=>{
 
  // ── 기준 재기 ──
  function drawCalib(){
-  U.panel(`<h3>${handName()} 이동 범위 측정</h3>
+  U.panel(`<h3>${handName()} 이동 범위 측정</h3><p class="rz-sub">편한 만큼만 움직이면 그 범위에 맞춰 드려요</p>
 <div class="rz-two"><div class="rz-camslot"></div><div class="rz-steps">
 <ol>${W.order.map((k,i)=>'<li><b>'+(i+1)+'</b>'+W.words[k]+'</li>').join('')}</ol>
 <div class="rz-progress"><label></label><i><b></b></i></div></div></div>
@@ -76,14 +83,15 @@ window.rehab=(()=>{
   {skip(){W.calibSkip()},again(){calibDone=0;W.calibStart(healthy())},back(){state='setup';show()}})
  }
  function tickCalib(hand,dt,t){
-  const result=W.calibTick(hand,dt),step=W.calib.step,name=handName(),card=U.card,n=Math.max(0,Math.min(4,step)),key=W.order[step]
+  const result=W.calibTick(hand,dt,K.live?K.pose[save.side]:null),step=W.calib.step,name=handName(),card=U.card,n=Math.max(0,Math.min(4,step)),key=W.order[step]
+  const note=W.calib.note||(W.calib.edge?'손이 화면 끝에 닿았어요. 화면 안에서 움직이거나 카메라를 조금 멀리 두세요.':'')
   card.querySelectorAll('li').forEach((li,i)=>{li.className=i<step?(W.cal.dir[W.order[i]]?'done':'skipped'):i===step?'now':''})
   card.querySelector('.rz-progress label').textContent=step<0?'편한 자세 확인 중':result==='done'?'측정 완료　4 / 4':'측정 중　'+(n+1)+' / 4'
   card.querySelector('.rz-progress b').style.width=25*n+'%'
-  card.querySelector('.rz-say').textContent=result==='lost'?name+'이 보이지 않아요. 탁자 위에 올려 화면에 보이게 해 주세요.'
-   :result==='posture'?name+'을 탁자 위에 가만히 놓아주세요. 편한 자세를 2초 확인해요.'
+  card.querySelector('.rz-say').textContent=result==='lost'?name+'이 보이지 않아요. 화면에 보이게 올려 주세요.'
+   :result==='posture'?name+'을 편한 자리에 가만히 놓아주세요. 편한 자세를 2초 확인해요.'
    :result==='done'?'측정을 마쳤어요.'
-   :(W.calib.note?W.calib.note+' ':'')+name+'을 '+(key==='B'?'몸 쪽으로 당기고':W.words[key]+' 밀고')+' 처음 위치로 돌아오세요.'
+   :(note?note+' ':'')+name+'을 '+(key==='B'?'몸 쪽으로 당겼다가':W.words[key]+' 밀었다가')+' 처음 위치 쪽으로 돌아오세요.'
   U.badge(result==='lost'?'손목 인식 대기 중':step<0?'편한 자세 2초 확인 중':'편한 자세 2초 확인 완료',result==='lost'?'warn':step<0?'wait':'ok')
   card.querySelector('[data-act=skip]').disabled=step<0||result==='done'
   if(result!=='done')return
@@ -95,16 +103,17 @@ window.rehab=(()=>{
  function drawSelect(){
   const n=doneSets().length
   U.panel(`<div class="rz-head"><h3>두 손으로 함께 하는 6가지 미션</h3><div class="rz-pick">${pick('sev','mod','중등도',save.severity==='mod')}${pick('sev','mild','경도',save.severity==='mild')}</div></div>
-<div class="rz-tabs">${D.levels.map((name,i)=>'<button data-act="level" data-v="'+i+'" class="'+(i===save.level?'gold':'')+'"><b>'+(i+1)+'</b>'+name+'</button>').join('')}</div>
-<div class="rz-grid">${D.missions.map(m=>'<button data-act="mission" data-v="'+m.id+'" class="rz-mission'+(m.id===save.mission?' chosen':'')+'"><b>'+m.id+'</b><strong>'+m.name+'</strong><span>'+m.shape+'</span><em>'+m.reps[save.severity].join(' / ')+'회</em></button>').join('')}</div>
-<div class="rz-foot"><div><small>레벨 1 / 2 / 3 순서로 첫 주 횟수를 표시합니다.</small><span>세트 사이 ${sev().rest/60}분 휴식　|　오늘의 미션 ${n} / ${Math.max(1,n)}</span></div>
+<div class="rz-tabs">${D.levels.map((name,i)=>'<button data-act="level" data-v="'+i+'" class="'+(i===save.level?'gold':'')+'"><em>레벨 '+(i+1)+'</em>'+name+'</button>').join('')}</div>
+<p class="rz-sec">세 가지 손 모양</p>${shapeCards('')}
+<div class="rz-grid">${D.missions.map(m=>'<button data-act="mission" data-v="'+m.id+'" class="rz-mission'+(m.id===save.mission?' chosen':'')+'">'+(doneToday(m.id)?'<i class="rz-tag done">오늘 완료</i>':m.id===1&&!n?'<i class="rz-tag">추천 첫 미션</i>':'')+I.get('m'+m.id)+'<strong>'+m.id+'. '+m.name+'</strong><span class="rz-chip">'+m.shape+'</span><em>'+m.reps[save.severity].join(' / ')+'회</em></button>').join('')}</div>
+<div class="rz-foot"><div><span class="rz-notice">${I.get('clock')}세트 사이 ${sev().rest/60}분 휴식 · 어깨나 팔이 아프면 바로 멈추세요</span><span>오늘의 미션 ${n} / ${Math.max(1,n)}</span></div>
 <div class="rz-actions">${dest?'<button data-act="back">돌아가기</button>':''}<button class="gold" data-act="go">선택한 미션으로 이동</button></div></div>`,
   {sev(b){save.severity=b.dataset.v;store();drawSelect()},level(b){save.level=+b.dataset.v;store();drawSelect()},
    mission(b){save.mission=+b.dataset.v;store();drawSelect()},go(){stroll(planned())},back(){state='walk';W.release();show()}},{wide:true})
  }
 
  // ── 한 손 산책 ──
- const say={F:['앞으로 밀어주세요','처음 위치로 옮기면 멈춰요'],L:['왼쪽으로 밀어주세요','왼쪽으로 30° 돌아요'],R:['오른쪽으로 밀어주세요','오른쪽으로 30° 돌아요'],B:['몸 쪽으로 당겨주세요','뒤로 한 구간 이동해요']}
+ const say={F:['앞으로 밀어주세요','손을 되돌리면 멈춰요'],L:['왼쪽으로 밀어주세요','왼쪽으로 30° 돌아요'],R:['오른쪽으로 밀어주세요','오른쪽으로 30° 돌아요'],B:['몸 쪽으로 당겨주세요','뒤로 한 구간 이동해요']}
  function stroll(m){
   if(journey)stopWalk()
   if(mode)playExit()
@@ -142,7 +151,7 @@ window.rehab=(()=>{
  }
  function tickWalk(pose,hand,t,dt){
   const name=handName(),m=dest,pr=W.progress()
-  U.dest(m.to,m.short+' 미션　/　'+pr.segments+'구간')
+  U.dest(m.to,m.short+' 미션 · '+pr.segments+'구간',m.id)
   U.progress('이동 진행　'+pr.now+' / '+pr.segments+' 구간',pr.fraction)
   if(sanctuary.busy){
    U.pad('','');U.idle('');U.auto(queued?'자동 걷기 중지':'자동 걷기',queued);U.badge(name+' 인식 중')
@@ -173,7 +182,7 @@ window.rehab=(()=>{
   lost=0;U.badge(name+' 인식 중')
   W.control(hand,dt)
   const c=W.ctl,shown=c.latched||c.preview
-  U.pad(shown,c.latched?'active':'preview')
+  U.pad(shown,c.latched?'active':'preview',c.point)
   if(sanctuary.inside){
    U.idle('');U.guide(name+'을 앞으로 밀어주세요',m.id===5?'목탁 앞까지 걸어가요.':'문을 열고 밖으로 나가요.')
    if(c.fire==='F')indoors()
@@ -220,7 +229,7 @@ window.rehab=(()=>{
  function drawArrive(){
   const m=place,shape=D.shapes[m.shape]
   if(arriveMode==='prep')U.panel(`<h3>${m.at} 도착했어요</h3>
-<div class="rz-shapes">${Object.entries(D.shapes).map(([name,s])=>'<div class="'+(name===m.shape?'now':'')+'"><strong>'+name+'</strong><span>'+s.how+'</span><small>'+s.uses+'</small></div>').join('')}</div>
+${shapeCards(m.shape)}
 <div class="rz-two"><div class="rz-camslot"></div><div class="rz-left">
 <p class="rz-big gold">${shape.ask}</p><p>${shape.how}</p>
 <p class="rz-small">${m.name}　·　${sev().name} 레벨 ${save.level+1}　·　${m.reps[save.severity][save.level]}회</p>
@@ -258,7 +267,7 @@ window.rehab=(()=>{
  function tickMission(pose,live,t,dt){
   const r=S.run,m=r.mission
   S.tick(pose,live,t,dt,W.cal.tilt,paused)
-  U.mission(true,m.name,D.severities[r.severity].name+'　레벨 '+(r.level+1)+'　/　'+m.shape,r.count,r.total)
+  U.mission(true,m.name,[D.severities[r.severity].name+' 레벨 '+(r.level+1),'손 모양: '+m.shape],r.count,r.total,m.id)
   const [main,small]=S.words();U.prompt(main,small)
   U.badge(r.why==='lost'?'인식 대기 중':r.why==='apart'?'두 손을 모아주세요':r.phase==='enter'?'잠시 기다려 주세요':'두 손 함께 인식 중',r.why==='lost'?'warn':r.why||r.phase==='enter'?'wait':'ok')
   if(!r.done)return

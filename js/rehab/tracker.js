@@ -4,9 +4,12 @@
 //   · load(): js/vendor/mediapipe 의 포즈 모델을 불러온다 (GPU 가 안 되면 CPU)
 //   · tick(now): 새 영상 프레임이 있으면 포즈를 한 번 계산한다 (main.js 의 frame → rehab.before 가 부른다)
 //   · pose: 계산 결과. 좌표는 "어깨 가운데를 원점, 어깨 너비를 1"로 한 몸 기준 단위다.
-//       L, R   환자의 왼쪽·오른쪽 손목 {x,y,ok,speed}. 영상은 좌우를 뒤집지 않으므로 환자의 오른손이 화면 왼쪽에 보인다.
+//       L, R   환자의 왼쪽·오른쪽 손목 {x,y,d,ok,speed,edge}. 좌표는 뒤집지 않은 영상 기준이라 환자의 오른손이 x 가 작은 쪽이다.
+//              d 는 깊이(어깨보다 카메라에 가까울수록 작다), edge 는 손목이 영상 가장자리에 닿았는지.
+//              손목이 영상 밖으로 나가도 MediaPipe 는 visibility 를 낮추지 않고 좌표를 가장자리 근처에 붙여서 내놓는다 (실측).
+//              그래서 ok 는 잠깐 끊겨도 KEEP 동안 유지하고, 가장자리에 닿은 것은 edge 로 따로 알린다.
 //       both   두 손목의 가운데 점, gap 두 손목 사이 거리, tilt 어깨 기울기(rad)
-//   · draw(ctx,w,h,mark): 미리보기에 영상과 어깨·팔 선, 손목 표시를 그린다
+//   · draw(ctx,w,h,mark): 미리보기에 영상과 어깨·팔 선, 손목 표시를 그린다. 거울처럼 좌우를 뒤집어 보여 준다.
 //   · feed(landmarks): 카메라 없이 좌표를 직접 넣는다 (tests/rehab.cjs 에서 쓴다)
 //   모델을 바꾸려면 MODEL 의 파일 이름을 바꾼다 (pose_landmarker_full.task 가 더 정확하지만 느리다).
 // ═══════════════════════════════════════════════════════════════
@@ -16,7 +19,8 @@ const rehabTracker=(()=>{
  const video=document.createElement('video')
  video.muted=true;video.playsInline=true;video.setAttribute('playsinline','')
  let stream=null,landmarker=null,loading=null,vision=null,delegate='',lastFrame=-1,lastRun=0,cost=25,fake=false,failures=0
- const pose={seen:false,at:0,aspect:4/3,sw:.2,mid:null,tilt:0,L:null,R:null,both:null,gap:9,raw:null}
+ const KEEP=350                 // 손목 인식이 끊겨도 이 시간(ms) 동안은 보이는 것으로 친다. 한두 프레임 흐려져도 걷기가 끊기지 않게 한다.
+ const pose={seen:false,at:0,aspect:4/3,sw:.2,mid:null,zmid:0,tilt:0,L:null,R:null,both:null,gap:9,raw:null}
  // 떨림은 줄이고 움직임은 바로 따라가는 필터 (One Euro)
  function smoother(minCut=1.3,beta=2.2){
   let x,y,vx=0,vy=0,last=0
@@ -31,6 +35,16 @@ const rehabTracker=(()=>{
   }
  }
  const filters={L:smoother(),R:smoother()}
+ // 깊이는 화면 좌표보다 열 배쯤 흔들려서 더 느리게(0.7Hz) 따라간다.
+ function slow(cut=.7){
+  let v,last=0
+  return (n,t)=>{
+   if(v===undefined||t-last>.6||t<last){v=n;last=t;return v}
+   const dt=Math.max(.001,t-last),r=2*Math.PI*cut*dt;last=t
+   v+=r/(r+1)*(n-v);return v
+  }
+ }
+ const depths={L:slow(),R:slow()},okAt={L:-1e9,R:-1e9}
  let frameAt=0
  // landmarks: MediaPipe Pose 의 33개 점 (x,y 는 영상 크기에 대한 비율). 11·12 어깨, 13·14 팔꿈치, 15·16 손목. 홀수가 환자의 왼쪽.
  function accept(lm,now){
@@ -43,14 +57,18 @@ const rehabTracker=(()=>{
   // 몸통은 천천히 움직이므로 어깨 기준은 느리게 따라간다. 손목 좌표가 어깨의 떨림을 타지 않게 한다.
   const k=pose.mid&&now-frameAt<600?1-Math.exp(-Math.max(1,now-frameAt)/350):1
   frameAt=now
-  if(k===1){pose.mid=mid;pose.sw=sw}
-  else{pose.mid[0]+=k*(mid[0]-pose.mid[0]);pose.mid[1]+=k*(mid[1]-pose.mid[1]);pose.sw+=k*(sw-pose.sw)}
+  const zmid=(lm[11].z+lm[12].z)/2,deep=Number.isFinite(zmid)
+  if(k===1){pose.mid=mid;pose.sw=sw;pose.zmid=deep?zmid:0}
+  else{pose.mid[0]+=k*(mid[0]-pose.mid[0]);pose.mid[1]+=k*(mid[1]-pose.mid[1]);pose.sw+=k*(sw-pose.sw);if(deep)pose.zmid+=k*(zmid-pose.zmid)}
   pose.tilt=Math.atan2(ls[1]-rs[1],ls[0]-rs[0])
   for(const [side,i] of [['L',15],['R',16]]){
    const p=lm[i],w=P(i)
-   const ok=(p.visibility??1)>=.5&&p.x>-.04&&p.x<1.04&&p.y>-.04&&p.y<1.08
+   const clear=(p.visibility??1)>=.4&&p.x>-.15&&p.x<1.15&&p.y>-.15&&p.y<1.2
+   if(clear)okAt[side]=now
    const [x,y,speed]=filters[side]((w[0]-pose.mid[0])/pose.sw,(w[1]-pose.mid[1])/pose.sw,t)
-   pose[side]={x,y,ok,speed,img:[p.x,p.y]}
+   // z 는 x 와 같은 척도(영상 너비)라서 어깨 너비로 나누면 x, y 와 같은 몸 기준 단위가 된다.
+   const d=deep&&Number.isFinite(p.z)?depths[side]((p.z-pose.zmid)*a/pose.sw,t):undefined
+   pose[side]={x,y,d,ok:now-okAt[side]<=KEEP,speed,edge:p.x<.04||p.x>.96||p.y<.02||p.y>.96,img:[p.x,p.y]}
   }
   const L=pose.L,R=pose.R
   pose.gap=Math.hypot(L.x-R.x,L.y-R.y)
@@ -110,6 +128,10 @@ const rehabTracker=(()=>{
   const vw=video.videoWidth,vh=video.videoHeight
   let sx=0,sy=0,sw=1,sh=1
   ctx.fillStyle='#16222f';ctx.fillRect(0,0,w,h)
+  // 거울을 보듯 좌우를 뒤집어 그린다. 오른손을 오른쪽으로 옮기면 화면에서도 오른쪽으로 간다.
+  ctx.save();ctx.translate(w,0);ctx.scale(-1,1)
+  try{paint()}finally{ctx.restore()}
+  function paint(){
   if(vw&&stream){
    const scale=Math.max(w/vw,h/vh)
    sw=w/scale/vw;sh=h/scale/vh;sx=(1-sw)/2;sy=(1-sh)/2
@@ -129,6 +151,7 @@ const rehabTracker=(()=>{
   ctx.fillStyle=mark==='both'?'#8ff0b5':'#ffd66e';ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=r*1.6
   ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.shadowBlur=0
   ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()
+  }
  }
  const tracker={
   pose,video,start,stop,load,tick,draw,

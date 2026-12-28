@@ -1,95 +1,166 @@
 // ═══════════════════════════════════════════════════════════════
 // 재활 모드 · 건강한 손 한쪽으로 산책하기
 //   · 기준 재기: calibStart(), calibTick()  편한 자세 2초 → 앞, 왼쪽, 오른쪽, 몸 쪽 순으로 방향별 범위(cal.dir)를 잰다
-//   · 방향 판별: ratios(), control()      범위의 20% 이내 정지, 20~40% 미리 보기, 40% 이상 입력 (REST, FIRE)
-//       전진은 밀고 있는 동안, 회전과 후진은 한 번만. 처음 위치(정지 영역)로 돌아와야 다음 입력을 받는다.
+//   · 방향 판별: measure(), control()      손이 움직인 방향이 잰 방향 가운데 어느 것에 가장 가까운지로 고른다.
+//       범위의 20% 이내 정지, 20~40% 미리 보기, 40% 이상 입력 (REST, FIRE). 전진은 밀고 있는 동안, 회전과 후진은 한 번만.
+//       가장 멀리 민 곳의 절반(LET_GO) 아래로 되돌리면 입력이 풀리고, 손이 멈춘 자리가 다음 입력의 처음 위치(anchor)가 된다.
+//       처음 위치로 정확히 돌아오지 않아도 된다. 되돌아오는 움직임이 반대 방향 입력으로 읽히지 않게 평소 자리(cal.base)도 함께 본다.
+//   · 손 위치는 [옆, 위아래, 깊이] 세 값으로 본다 (vec). 정면에서 찍는 카메라는 "앞으로 밀기"가 화면에서 거의 안 움직이고
+//       깊이만 변하므로, 깊이가 없으면 앞뒤를 좌우와 가를 수 없다. 깊이가 너무 흔들리면 기준 재기에서 끈다 (cal.depth).
 //   · 이동: drive()                        전진 속도(PACE), 30° 회전(TURN), 한 구간 후진(BACK). 천천히 출발하고 천천히 멈춘다.
 //   · 길 안내: setDest(), guide, 바닥 화살표(chevrons)와 도착 고리(goalRing), 이동 진행 progress()
 //   · 커서: anchorCursor(), cursorPoint()  메뉴에서 건강한 손의 움직임을 화면 좌표로 바꾼다
 //   숫자(20%, 40%, 30°, 속도)는 사용성 시험에서 조정할 값이라 이 파일 맨 위에 모았다.
+//   고친 뒤에는 tests/rehab-sim.cjs 로 확인한다 (카메라 원근, 떨림, 어긋난 복귀를 흉내 낸 방향 인식 검사).
 // ═══════════════════════════════════════════════════════════════
 const rehabWalk=(()=>{
  const REST=.2,FIRE=.4          // 정지 영역과 입력 기준 (잰 범위에 대한 비율)
+ const LET_GO=.5                // 가장 멀리 민 곳의 이 비율 아래로 되돌리면 입력을 푼다 (정지 영역까지 다 돌아오지 않아도 된다)
+ const CONFIRM=.2               // 같은 방향으로 입력 기준을 이 시간(초) 넘게 넘어야 입력으로 친다. 튀는 값과 스쳐 가는 방향을 거른다.
+ const SETTLE=.5                // 손이 이 시간(초) 한자리에 머물면 멈췄다고 본다
+ const DEPTH=.6                 // 깊이를 화면 위 움직임에 견준 비중. 깊이는 더 흔들려서 낮게 잡는다. 0 이면 깊이를 쓰지 않는다.
  const PACE=1.25,ACCEL=.9,BRAKE=1.8   // 전진 속도(m/s), 출발 가속과 멈춤 감속(m/s²)
  const TURN=pi/6,TURN_TIME=1.2  // 한 번에 도는 각도와 걸리는 시간(초)
  const BACK=1.2,BACK_TIME=1.8   // 한 구간 후진 거리(m)와 시간(초)
  const ARRIVE=2.6               // 목적지까지 남은 길이 이만큼이면 나머지는 자동으로 걸어 도착한다 (m)
  const order=['F','L','R','B']
  const words={F:'앞으로',L:'왼쪽으로',R:'오른쪽으로',B:'몸 쪽으로'}
- const cal={side:'R',base:null,dir:{},tilt:0}
+ // base: 평소 손을 두는 자리, dir: 방향별로 잰 움직임, depth: 깊이를 쓰는지(1) 끄는지(0), noise: 가만히 있을 때의 떨림(sd 는 축별)
+ const cal={side:'R',base:null,dir:{},tilt:0,depth:1,noise:.01,sd:[0,0,0]}
+ const vec=hand=>[hand.x,hand.y,DEPTH*cal.depth*(hand.d||0)]
+ const minus=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],norm=v=>Math.hypot(v[0],v[1],v[2]),inner=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+ // 손이 한자리(반지름 r 안)에 머문 시간을 잰다. 속도가 아니라 자리로 보므로 손이 조금 떨려도 멈춘 것으로 친다.
+ function stillness(){
+  let ref=null,t=0
+  return {tick(p,dt,r){if(!ref||norm(minus(p,ref))>r){ref=p;t=0}else t+=dt;return t},reset(){ref=null;t=0}}
+ }
 
  // ── 기준 재기 ──
- const calib={step:-1,still:0,sum:[0,0],n:0,far:null,reach:0,out:false,note:''}
- function resetStep(){calib.far=null;calib.reach=0;calib.out=false}
+ const calib={step:-1,still:0,far:null,reach:0,out:false,back:0,note:'',edge:false,stat:null,other:null,tries:0}
+ function resetStep(){calib.far=null;calib.reach=0;calib.out=false;calib.back=0;calib.edge=false;calib.other=null}
  function calibStart(side){
-  cal.side=side;cal.base=null;cal.dir={}
-  Object.assign(calib,{step:-1,still:0,sum:[0,0],n:0,note:''});resetStep()
+  cal.side=side;cal.base=null;cal.dir={};cal.depth=1;cal.noise=.01;anchor=null
+  Object.assign(calib,{step:-1,still:0,note:'',stat:null,tries:0});resetStep()
  }
- // hand: 건강한 쪽 손목 (없으면 null). 반환: 'lost' | 'posture' | 'measure' | 'done'
- function calibTick(hand,dt){
+ // hand: 건강한 쪽 손목 (없으면 null), other: 반대쪽 손목. 반환: 'lost' | 'posture' | 'measure' | 'done'
+ function calibTick(hand,dt,other){
   if(calib.step>=order.length)return 'done'
-  if(!hand){calib.still=0;calib.n=0;calib.sum=[0,0];return 'lost'}
+  if(!hand){calib.still=0;calib.stat=null;return 'lost'}
   if(calib.step<0){
-   // 편한 자세: 손이 2초 동안 가만히 있으면 그 평균 위치가 처음 위치다.
-   if(hand.speed<.25){calib.still+=dt;calib.sum[0]+=hand.x;calib.sum[1]+=hand.y;calib.n++}
-   else{calib.still=0;calib.n=0;calib.sum=[0,0]}
-   if(calib.still>=2&&calib.n){
-    cal.base=[calib.sum[0]/calib.n,calib.sum[1]/calib.n];cal.tilt=rehabTracker.pose.tilt
-    calib.step=0;resetStep();chime(660)
+   // 편한 자세: 손이 2초 동안 한자리(어깨 너비의 12% 안)에 있으면 그 평균이 처음 위치다. 그동안의 흔들림으로 떨림 크기를 잰다.
+   const p=[hand.x,hand.y,hand.d||0],s=calib.stat
+   if(!s||Math.hypot(p[0]-s.ref[0],p[1]-s.ref[1])>.12){calib.stat={ref:p,n:0,sum:[0,0,0],sq:[0,0,0]};calib.still=0;return 'posture'}
+   calib.still+=dt;s.n++
+   for(let i=0;i<3;i++){s.sum[i]+=p[i];s.sq[i]+=p[i]*p[i]}
+   if(calib.still>=2){
+    const mean=s.sum.map(v=>v/s.n),sd=s.sq.map((v,i)=>Math.sqrt(Math.max(0,v/s.n-mean[i]*mean[i])))
+    // 깊이 값이 없거나 가만히 있어도 크게 흔들리면 깊이를 쓰지 않고 화면 위 움직임만 본다.
+    cal.depth=hand.d!==undefined&&sd[2]<.12?1:0
+    cal.sd=[sd[0],sd[1],DEPTH*cal.depth*sd[2]];cal.noise=norm(cal.sd)
+    cal.base=[mean[0],mean[1],DEPTH*cal.depth*mean[2]];cal.tilt=rehabTracker.pose.tilt
+    calib.step=0;calib.stat=null;resetStep();chime(660)
    }
    return 'posture'
   }
-  const d=[hand.x-cal.base[0],hand.y-cal.base[1]],length=Math.hypot(d[0],d[1])
+  const key=order[calib.step],d=minus(vec(hand),cal.base),length=norm(d)
   if(length>calib.reach){calib.reach=length;calib.far=d}
-  if(calib.reach>=.14)calib.out=true
-  // 멀리 갔다가 처음 위치 근처로 돌아오면 그 방향의 범위를 저장한다.
-  if(calib.out&&length<Math.max(.07,calib.reach*.3)&&hand.speed<.6){
-   const v=calib.far,alike=Object.values(cal.dir).some(u=>u&&(u[0]*v[0]+u[1]*v[1])/Math.hypot(u[0],u[1])/calib.reach>.85)
-   if(calib.reach<.15)calib.note='조금 더 크게 움직여 볼까요?'
-   else if(alike)calib.note='앞에서 잰 방향과 비슷해요. '+words[order[calib.step]]+' 움직여 주세요.'
-   else{cal.dir[order[calib.step]]=v;calib.step++;calib.note='';chime(calib.step===order.length?880:660)}
+  if(calib.reach>=.12)calib.out=true
+  if(hand.edge&&length>.1)calib.edge=true
+  // 고른 손은 가만히 있는데 반대쪽 손이 크게 움직이면 마비된 쪽을 반대로 고른 것일 수 있다.
+  if(other?.ok){
+   calib.other||=[other.x,other.y]
+   if(!calib.out&&Math.hypot(other.x-calib.other[0],other.y-calib.other[1])>.35)calib.note='반대쪽 손이 움직이고 있어요. 이전으로 돌아가 마비된 쪽을 확인해 주세요.'
+  }
+  // 멀리 갔다가 처음 위치 쪽으로 돌아와 잠깐 머물면 그 방향의 범위를 저장한다. 정확히 제자리가 아니어도 된다.
+  calib.back=calib.out&&length<Math.max(.09,calib.reach*.4)?calib.back+dt:0
+  if(calib.back>.25){
+   const v=calib.far,alike=Object.values(cal.dir).some(u=>u&&inner(u,v)/norm(u)/calib.reach>.8)
+   if(calib.reach<.15){calib.tries++;calib.note=calib.tries>1&&key!=='L'&&key!=='R'?'움직임이 작게 보여요. 카메라가 손을 위에서 내려다보게 하면 더 잘 보여요.':'조금 더 크게 움직여 볼까요?'}
+   else if(alike){calib.tries++;calib.note='앞에서 잰 방향과 비슷해요. '+words[key]+' 움직여 주세요.'}
+   else{cal.dir[key]=v;calib.step++;calib.tries=0;calib.note='';chime(calib.step===order.length?880:660)}
    resetStep()
   }
   return calib.step>=order.length?'done':'measure'
  }
  // 움직이기 어려운 방향은 건너뛴다. 그 방향 조작은 꺼지고 자동 걷기로 대신한다.
- function calibSkip(){if(calib.step>=0&&calib.step<order.length){cal.dir[order[calib.step]]=null;calib.step++;calib.note='';resetStep()}}
+ function calibSkip(){if(calib.step>=0&&calib.step<order.length){cal.dir[order[calib.step]]=null;calib.step++;calib.tries=0;calib.note='';resetStep()}}
  const calibrated=()=>!!cal.base&&calib.step>=order.length
 
  // ── 방향 판별 ──
- // 처음 위치에서 벗어난 정도를 방향별 범위에 대한 비율로 바꾼다. 너무 작게 잰 범위는 떨림에 흔들리지 않게 최소 길이로 본다.
- function ratios(hand,origin=cal.base,mirror=false){
-  const dx=hand.x-origin[0],dy=hand.y-origin[1],out={}
+ // origin 에서 본 손의 움직임을 방향별로 잰다. r: 잰 범위에 대한 비율, c: 그 방향과 얼마나 나란한지(코사인), l: 그 방향으로 움직인 거리.
+ // 너무 작게 잰 범위는 떨림에 흔들리지 않게 최소 길이(.18)로 본다.
+ function measure(p,origin){
+  const d=minus(p,origin),n=norm(d),r={},c={},l={}
   for(const key of order){
-   let v=cal.dir[key],sign=1
-   if(!v&&mirror){v=cal.dir[{F:'B',B:'F',L:'R',R:'L'}[key]];sign=-1}
-   if(!v){out[key]=0;continue}
-   const n=Math.hypot(v[0],v[1])
-   out[key]=Math.max(0,sign*(dx*v[0]+dy*v[1])/n/Math.max(.18,n))
+   const v=cal.dir[key]
+   if(!v){r[key]=l[key]=0;c[key]=-2;continue}
+   const m=norm(v),along=inner(d,v)/m
+   l[key]=Math.max(0,along);r[key]=l[key]/Math.max(.18,m);c[key]=n>1e-6?along/n:0
   }
-  return out
+  return {r,c,l}
  }
- const ctl={latched:'',preview:'',armed:false,fire:''}
+ // anchor: 지금 입력을 재는 처음 위치. 입력이 풀린 뒤 손이 멈춘 자리로 옮겨 간다.
+ // point: 방향판에 그릴 손 위치 ([오른쪽, 몸 쪽] 이 +, 1 이 잰 범위 끝)
+ // fresh: 메뉴를 닫았거나 손을 다시 찾은 직후 (아직 입력이 없었다)
+ const ctl={latched:'',preview:'',armed:false,fire:'',peak:0,over:0,wait:0,aim:'',fresh:true,point:[0,0]}
+ const rest=stillness()
+ // calm: 떨림을 덜어 낸 손 위치. 손이 멈췄는지 볼 때만 쓴다. shake: 지금 손목 좌표가 떨리는 크기.
+ let anchor=null,calm=null,shake=0
+ const follow=(o,p,k)=>{for(let i=0;i<3;i++)o[i]+=k*(p[i]-o[i])}
  function control(hand,dt){
-  const r=ratios(hand)
-  let best='',top=0,second=0
-  for(const key of order){const v=r[key];if(v>top){second=top;top=v;best=key}else if(v>second)second=v}
-  ctl.fire=''
-  if(top<REST){
-   ctl.latched='';ctl.preview='';ctl.armed=true
-   // 가만히 쉬는 동안 처음 위치를 조금씩 따라가 자세가 살짝 바뀌어도 어긋나지 않게 한다.
-   if(hand.speed<.15){const k=1-Math.exp(-dt/6);cal.base[0]+=k*(hand.x-cal.base[0]);cal.base[1]+=k*(hand.y-cal.base[1])}
+  const p=vec(hand)
+  anchor||=cal.base.slice()
+  // 지금 처음 위치(anchor)와 평소 자리(base) 양쪽에서 재고 작은 쪽을 쓴다.
+  // 덜 돌아온 자리에서 다시 밀 때는 anchor 가, 그 자리에서 마저 돌아올 때는 base 가 잘못된 입력을 막는다.
+  const a=measure(p,anchor),h=measure(p,cal.base),r={}
+  let best='',near=-2,next=-2,most=0,away=0
+  for(const key of order){
+   r[key]=Math.min(a.r[key],h.r[key]);most=Math.max(most,r[key]);away=Math.max(away,h.r[key])
+   if(!cal.dir[key])continue
+   if(a.c[key]>near){next=near;near=a.c[key];best=key}else if(a.c[key]>next)next=a.c[key]
+  }
+  if(calm)follow(calm,p,1-Math.exp(-dt/.12));else calm=p.slice()
+  // 멈췄다고 보는 범위는 지금 떨림의 세 배로 잡는다. 손이 화면 끝에서 쉬어 좌표가 크게 떨려도 멈춘 것을 알아본다.
+  // (기다린 시간에 따라 범위를 넓히면 천천히 돌아오는 손을 멈췄다고 잘못 본다. 시뮬레이션으로 확인했다.)
+  shake+=(1-Math.exp(-dt/.5))*(norm(minus(p,calm))-shake)
+  const top=best?r[best]:0,still=rest.tick(calm.slice(),dt,Math.max(.05,3*cal.noise,3*shake))
+  ctl.fire='';ctl.point=[Math.max(-1.25,Math.min(1.25,r.R-r.L)),Math.max(-1.25,Math.min(1.25,r.B-r.F))]
+  if(ctl.latched){
+   const now=r[ctl.latched];ctl.peak=Math.max(ctl.peak,now);ctl.preview=''
+   // 손을 절반 넘게 되돌려야 입력이 끝난다. 민 자리에 그대로 있는 동안에는 다음 입력을 받지 않는다
+   // (거기서 다음 입력을 받으면 돌아오는 움직임이 반대 방향 입력이 된다).
+   if(now<Math.max(REST,LET_GO*Math.min(1,ctl.peak))){ctl.latched='';ctl.armed=false;ctl.wait=0}
    return
   }
-  if(ctl.latched||!ctl.armed){ctl.preview='';return}
-  // 대각선은 비율이 큰 한 방향만 고르고, 거의 같으면 기다린다.
-  if(top-second<.05){ctl.preview='';return}
-  if(top>=FIRE){ctl.latched=ctl.fire=best;ctl.armed=false;ctl.preview=''}
-  else ctl.preview=best
+  if(!ctl.armed){
+   // 입력이 풀린 뒤에는 손이 멈출 때까지 기다린다. 돌아오다가 처음 위치를 지나쳐도 반대 방향 입력이 되지 않는다.
+   ctl.preview='';ctl.wait+=dt
+   // 메뉴를 닫은 직후에는 손이 평소 자리에 있으면 기다리지 않고 바로 받는다.
+   if(ctl.fresh&&away<REST){anchor=cal.base.slice();ctl.armed=true;ctl.over=0}
+   else if(still>=SETTLE||ctl.wait>2.5){anchor=p;ctl.armed=true;ctl.over=0}
+   return
+  }
+  if(most<REST){
+   ctl.preview='';ctl.over=0
+   // 평소 자리 근처로 돌아왔으면 처음 위치도 평소 자리로 되돌린다.
+   if(away<REST)anchor=cal.base.slice()
+   // 손이 멈춰 있는 동안 평소 자리가 손을 천천히 따라간다. 자세가 조금씩 바뀌어도 어긋나지 않는다.
+   // (더 빨리 따라가게 하면 천천히 미는 동작까지 따라가서 입력이 사라진다. 시뮬레이션으로 확인했다.)
+   if(still>=SETTLE)follow(cal.base,p,1-Math.exp(-dt/5))
+   return
+  }
+  // 입력 기준에 못 미친 자리에 2초 넘게 멈춰 있으면 거기서 쉬는 것으로 보고 그 자리를 처음 위치로 삼는다.
+  if(still>2)anchor=p
+  // 움직인 방향이 어느 한 방향과 뚜렷이 가깝지 않으면(대각선) 기다린다.
+  if(top<REST||near<.5||near-next<.1){ctl.preview='';ctl.over=0;return}
+  ctl.preview=best
+  if(top<FIRE||best!==ctl.aim){ctl.over=0;ctl.aim=best;return}
+  ctl.over+=dt
+  if(ctl.over>=CONFIRM){ctl.latched=ctl.fire=best;ctl.peak=top;ctl.armed=ctl.fresh=false;ctl.preview='';ctl.over=0}
  }
- // 인식이 끊기거나 메뉴를 닫은 뒤에는 처음 위치에서 다시 시작한다.
- function release(){ctl.latched=ctl.preview=ctl.fire='';ctl.armed=false;mv.target=0}
- function reanchor(hand){cal.base=[hand.x,hand.y];release()}
+ // 인식이 끊기거나 메뉴를 닫은 뒤에는 손이 멈춘 자리에서 다시 시작한다.
+ function release(){ctl.latched=ctl.preview=ctl.fire='';ctl.armed=false;ctl.fresh=true;ctl.wait=ctl.over=0;ctl.point=[0,0];rest.reset();calm=null;shake=0;mv.target=0}
+ function reanchor(hand){cal.base=vec(hand);anchor=cal.base.slice();release()}
 
  // ── 이동 ──
  const mv={speed:0,target:0,turn:null,back:null,stuck:0}
@@ -184,7 +255,17 @@ const rehabWalk=(()=>{
  const arriving=()=>!!nav.pose&&nav.remain<ARRIVE&&(nav.guide.length>0||nav.remain<.05)
 
  // ── 커서 ──
+ // 커서는 화면 위 움직임만 쓴다 (깊이는 흔들려서 커서가 떨린다).
+ // 앞뒤로 잰 방향이 화면에서 거의 안 움직이는 카메라(정면)에서는 손을 올리면 위로, 내리면 아래로 간다.
  const cur={origin:null,x:0,y:0,still:0}
+ const flat=key=>{const v=cal.dir[key];return v&&Math.hypot(v[0],v[1])>=.15?[v[0],v[1]]:null}
+ function axis(dx,dy,plus,less,fallback){
+  let v=flat(plus),u=flat(less)
+  if(!v&&!u){v=fallback;u=[-fallback[0],-fallback[1]]}
+  v||=[-u[0],-u[1]];u||=[-v[0],-v[1]]
+  const along=w=>{const n=Math.hypot(w[0],w[1]);return Math.max(0,dx*w[0]+dy*w[1])/n/Math.max(.18,n)}
+  return along(v)-along(u)
+ }
  function anchorCursor(hand){cur.origin=hand?[hand.x,hand.y]:null;cur.still=0}
  // rect: 커서가 움직일 화면 영역. 범위의 80%까지 움직이면 가장자리에 닿는다.
  function cursorPoint(hand,rect,dt){
@@ -194,10 +275,11 @@ const rehabWalk=(()=>{
    if(cur.still<.6)return null
    cur.origin=[hand.x,hand.y];cur.x=cur.y=0
   }
-  const r=ratios(hand,cur.origin,true),k=1-Math.exp(-dt*9)
-  cur.x+=k*(Math.max(-1,Math.min(1,(r.R-r.L)/.8))-cur.x)
-  cur.y+=k*(Math.max(-1,Math.min(1,(r.B-r.F)/.8))-cur.y)
+  const dx=hand.x-cur.origin[0],dy=hand.y-cur.origin[1],k=1-Math.exp(-dt*9)
+  // 영상은 뒤집지 않은 좌표라 환자의 오른쪽이 x 가 작은 쪽이다.
+  cur.x+=k*(Math.max(-1,Math.min(1,axis(dx,dy,'R','L',[-.35,0])/.8))-cur.x)
+  cur.y+=k*(Math.max(-1,Math.min(1,axis(dx,dy,'B','F',[0,.3])/.8))-cur.y)
   return [rect.left+rect.width*(.5+.5*cur.x),rect.top+rect.height*(.5+.5*cur.y)]
  }
- return {cal,calib,calibStart,calibTick,calibSkip,calibrated,order,words,ratios,ctl,control,release,reanchor,mv,fire,busy,halt,drive,nav,setDest,survey,drawGuide,hideGuide,progress,arriving,anchorCursor,cursorPoint}
+ return {cal,calib,calibStart,calibTick,calibSkip,calibrated,order,words,measure,ctl,control,release,reanchor,mv,fire,busy,halt,drive,nav,setDest,survey,drawGuide,hideGuide,progress,arriving,anchorCursor,cursorPoint}
 })()

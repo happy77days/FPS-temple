@@ -29,4 +29,4 @@ python -m http.server 8000 --bind 127.0.0.1     # 저장소 루트에서
 node tests/mobile.cjs                           # Chrome과 playwright-core 필요
 ```
 
-테스트는 모바일 화면으로 9개 미션을 끝까지 진행한다. 재활 모드를 고쳤으면 `node tests/rehab.cjs`(가짜 손목 좌표로 여섯 미션 진행, 약 4분)도 돌린다. playwright-core는 저장소 밖에 설치하고 `NODE_PATH`로 지정하면 저장소에 `node_modules`가 생기지 않는다.
+테스트는 모바일 화면으로 9개 미션을 끝까지 진행한다. 재활 모드를 고쳤으면 `node tests/rehab.cjs`(가짜 손목 좌표로 여섯 미션 진행, 약 4분)도 돌린다. 한 손 방향 판별(`js/rehab/walk.js`의 `control`, `calibTick`)이나 손목 추적(`js/rehab/tracker.js`)을 고쳤으면 `node tests/rehab-sim.cjs`(카메라 원근과 떨림을 흉내 낸 방향 인식 검사, 약 15분)도 돌린다. playwright-core는 저장소 밖에 설치하고 `NODE_PATH`로 지정하면 저장소에 `node_modules`가 생기지 않는다.

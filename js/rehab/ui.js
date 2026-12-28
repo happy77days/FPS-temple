@@ -1,7 +1,8 @@
 // ═══════════════════════════════════════════════════════════════
 // 재활 모드 · 화면 요소 (모양과 색은 index.html 의 "재활 모드" CSS)
-//   · #rzHud      산책 화면: 다음 목적지 카드(dest), 방향판(pad), 안내 문구와 이동 진행(guide, progress), 자동 걷기 버튼
-//   · #rzMission  미션 화면: 미션 카드와 함께 한 횟수(mission), 아래 안내 줄(prompt), 잠시 쉬기 버튼
+//   · #rzHud      산책 화면: 다음 목적지 카드(dest), 방향판과 손 위치 점(pad), 안내 문구와 이동 진행(guide, progress), 자동 걷기 버튼
+//   · #rzMission  미션 화면: 미션 카드(아이콘, 레벨과 손 모양 칩)와 함께 한 횟수(mission), 아래 안내 줄(prompt), 잠시 쉬기 버튼
+//                 함께 한 횟수는 8번 이하이면 연꽃 표시(.rz-pips)로, 더 많으면 막대로 보여 준다.
 //   · #rzStage    미션 표식: 시작 고리, 목표 고리, 두 손 위치, 옮기는 물건(stage)
 //   · #rzCam      웹캠 미리보기와 인식 상태 배지(badge). 패널에 .rz-camslot 이 있으면 그 안으로 옮겨진다.
 //   · #rzPanel    가운데 패널(panel): 시작 설정, 기준 재기, 미션 선택, 도착, 완료, 휴식, 결과
@@ -24,7 +25,7 @@ const rehabUI=(()=>{
  <div class="rz-hand"></div>
 </div>
 <div id="rzHud" hidden>
- <div id="rzDest"><div><small>다음 목적지</small><strong></strong><span></span></div><button id="rzOther" data-on="other">다른 곳 보기</button></div>
+ <div id="rzDest"><i class="rz-thumb"></i><div><small>다음 목적지</small><strong></strong><span></span></div><button id="rzOther" data-on="other">다른 곳 보기</button></div>
  <div id="rzIdle" hidden><strong></strong><span></span></div>
  <div id="rzBar">
   <div id="rzPad" aria-hidden="true">
@@ -36,7 +37,7 @@ const rehabUI=(()=>{
  </div>
 </div>
 <div id="rzMission" hidden>
- <div id="rzCard"><div><strong></strong><span></span></div><div class="rz-count"><label>함께 한 횟수</label><em></em><i><b></b></i></div></div>
+ <div id="rzCard"><i class="rz-thumb"></i><div><strong></strong><div class="rz-chips"></div></div><div class="rz-count"><label>함께 한 횟수 · <em></em></label><div class="rz-pips"></div><i><b></b></i></div></div>
  <div id="rzPrompt"><div><strong></strong><span></span></div><button id="rzPause" class="gold" data-on="pause">잠시 쉬기</button></div>
 </div>
 <div id="rzCamHome"><div id="rzCam"><canvas width="320" height="240"></canvas><span class="rz-badge" role="status"></span></div></div>
@@ -77,18 +78,35 @@ const rehabUI=(()=>{
  // ── 산책 화면 ──
  const pads=Object.fromEntries([...root.querySelectorAll('#rzPad i')].map(el=>[el.dataset.dir,el]))
  function hud(show){hudEl.hidden=!show}
- function dest(title,sub){text($$('#rzDest strong'),title);text($$('#rzDest span'),sub)}
+ // 미션 아이콘(둥근 틀). id 가 바뀔 때만 다시 그린다.
+ function thumb(el,id){if(el.dataset.id!==String(id||'')){el.dataset.id=id||'';el.innerHTML=id?rehabIcons.get('m'+id):''}}
+ function dest(title,sub,id){text($$('#rzDest strong'),title);text($$('#rzDest span'),sub);thumb($$('#rzDest .rz-thumb'),id)}
  // dir: 'F'|'L'|'R'|'B'|'' , state: 'preview'(미리 보기) | 'active'(입력)
- function pad(dir,state){for(const key in pads){const el=pads[key];el.className=key===dir?state:''}}
+ // point: 손이 처음 위치에서 움직인 정도 ([오른쪽, 몸 쪽] 이 +, 1 이 잰 범위 끝). 가운데 점이 따라 움직이고, 점선 원(40%)을 넘으면 입력이다.
+ const padDot=$$('#rzPad b')
+ function pad(dir,state,point){
+  for(const key in pads){const el=pads[key];el.className=key===dir?state:''}
+  const move=point?'translate('+(2*point[0]).toFixed(2)+'em,'+(2*point[1]).toFixed(2)+'em)':''
+  if(padDot.style.transform!==move)padDot.style.transform=move
+ }
  function guide(main,sub){text($$('#rzGuide strong'),main);text($$('#rzGuide span'),sub)}
  function progress(label,fraction){text($$('.rz-progress label'),label);$$('.rz-progress b').style.width=Math.round(100*Math.min(1,Math.max(0,fraction)))+'%'}
  function auto(label,gold){const b=$$('#rzAuto');text(b,label);b.classList.toggle('gold',!!gold)}
  function idle(title,sub){const el=$$('#rzIdle');el.hidden=!title;if(title){text(el.firstElementChild,title);text(el.lastElementChild,sub)}}
  // ── 미션 화면 ──
- function mission(show,name,sub,count,total){
+ // chips: 이름 아래에 붙는 칩 글자들 (첫 칩은 금색으로 채운다)
+ const chipsEl=$$('.rz-chips'),pipsEl=$$('.rz-pips'),barEl=$$('.rz-count>i')
+ let chipsKey='',pipsKey=''
+ function mission(show,name,chips,count,total,id){
   missionEl.hidden=!show;if(!show)return
-  text($$('#rzCard strong'),name);text($$('#rzCard span'),sub)
-  text($$('.rz-count em'),count+' / '+total+'회');$$('.rz-count i b').style.width=100*count/total+'%'
+  text($$('#rzCard strong'),name);thumb($$('#rzCard .rz-thumb'),id)
+  const key=chips.join('|')
+  if(key!==chipsKey){chipsKey=key;chipsEl.innerHTML=chips.map((c,i)=>'<span class="rz-chip'+(i?'':' fill')+'"></span>').join('');chips.forEach((c,i)=>{chipsEl.children[i].textContent=c})}
+  text($$('.rz-count em'),count+' / '+total+'회')
+  const pips=total<=8
+  pipsEl.hidden=!pips;barEl.hidden=pips
+  if(!pips){barEl.firstElementChild.style.width=100*count/total+'%';return}
+  if(pipsKey!==count+'/'+total){pipsKey=count+'/'+total;pipsEl.innerHTML=Array.from({length:total},(_,i)=>'<span class="'+(i<count?'on':'')+'"></span>').join('')}
  }
  function prompt(main,sub,pauseLabel){text($$('#rzPrompt strong'),main);text($$('#rzPrompt span'),sub);if(pauseLabel)text($$('#rzPause'),pauseLabel)}
  // ── 미션 표식 ──
