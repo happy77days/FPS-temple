@@ -74,7 +74,7 @@ ${camState==='error'?'<p class="rz-say">'+camError+'</p>':''}
 
  // ── 기준 재기 ──
  function drawCalib(){
-  U.panel(`<h3>${handName()} 이동 범위 측정</h3><p class="rz-sub">화면은 거울처럼 보여요. 화면 속 손이 가는 쪽으로 움직입니다.<br>편한 만큼만 움직이면 그 범위에 맞춰 드려요</p>
+  U.panel(`<h3>${handName()} 이동 범위 측정</h3><p class="rz-sub">앞으로 밀면 전진, 몸 쪽으로 당기면 후진이에요. 왼쪽과 오른쪽은 거울처럼 화면에 보이는 대로예요.<br>편한 만큼만 움직이면 그 범위에 맞춰 드려요</p>
 <div class="rz-two"><div class="rz-camslot"></div><div class="rz-steps">
 <ol>${W.order.map((k,i)=>'<li><b>'+(i+1)+'</b>'+W.words[k]+'</li>').join('')}</ol>
 <div class="rz-progress"><label></label><i><b></b></i></div></div></div>
@@ -91,7 +91,7 @@ ${camState==='error'?'<p class="rz-say">'+camError+'</p>':''}
   card.querySelector('.rz-say').textContent=result==='lost'?name+'이 보이지 않아요. 화면에 보이게 올려 주세요.'
    :result==='posture'?name+'을 편한 자리에 가만히 놓아주세요. 편한 자세를 2초 확인해요.'
    :result==='done'?'측정을 마쳤어요.'
-   :(note?note+' ':'')+name+'을 '+W.words[key]+' '+(key==='F'?'올렸다가':key==='B'?'내렸다가':'옮겼다가')+' 처음 위치 쪽으로 돌아오세요.'
+   :(note?note+' ':'')+name+'을 '+W.words[key]+' '+(key==='F'?'밀었다가':key==='B'?'당겼다가':'옮겼다가')+' 처음 위치 쪽으로 돌아오세요.'
   U.badge(result==='lost'?'손목 인식 대기 중':step<0?'편한 자세 2초 확인 중':'편한 자세 2초 확인 완료',result==='lost'?'warn':step<0?'wait':'ok')
   card.querySelector('[data-act=skip]').disabled=step<0||result==='done'
   if(result!=='done')return
@@ -113,8 +113,8 @@ ${camState==='error'?'<p class="rz-say">'+camError+'</p>':''}
  }
 
  // ── 한 손 산책 ──
- // 방향은 거울처럼 보이는 화면 그대로다 (walk.js 의 AXIS). 손을 올리면 전진, 화면에서 옆으로 옮기면 회전, 내리면 후진.
- const say={F:['위로 올려주세요','손을 되돌리면 멈춰요'],L:['왼쪽으로 옮겨주세요','왼쪽으로 30° 돌아요'],R:['오른쪽으로 옮겨주세요','오른쪽으로 30° 돌아요'],B:['아래로 내려주세요','뒤로 한 구간 이동해요']}
+ // 앞으로 밀면 전진, 몸 쪽으로 당기면 후진. 좌우는 거울처럼 보이는 화면 그대로다 (walk.js 의 AXIS).
+ const say={F:['앞으로 밀어주세요','손을 되돌리면 멈춰요'],L:['왼쪽으로 옮겨주세요','왼쪽으로 30° 돌아요'],R:['오른쪽으로 옮겨주세요','오른쪽으로 30° 돌아요'],B:['몸 쪽으로 당겨주세요','뒤로 한 구간 이동해요']}
  function stroll(m){
   if(journey)stopWalk()
   if(mode)playExit()
@@ -185,7 +185,7 @@ ${camState==='error'?'<p class="rz-say">'+camError+'</p>':''}
   const c=W.ctl,shown=c.latched||c.preview
   U.pad(shown,c.latched?'active':'preview',c.point)
   if(sanctuary.inside){
-   U.idle('');U.guide(name+'을 위로 올려주세요',m.id===5?'목탁 앞까지 걸어가요.':'문을 열고 밖으로 나가요.')
+   U.idle('');U.guide(name+'을 앞으로 밀어주세요',m.id===5?'목탁 앞까지 걸어가요.':'문을 열고 밖으로 나가요.')
    if(c.fire==='F')indoors()
    return
   }

@@ -49,9 +49,9 @@ async function test(browser) {
   }
   // 건강한 손(오른손)을 처음 위치에서 dx, dy 만큼 옮긴다.
   const hand = (dx, dy) => to({ R: [rest.R[0] + dx, rest.R[1] + dy] })
-  // 방향은 거울처럼 보이는 화면 그대로다: 위(y 가 줄어든다)가 전진, 아래가 후진.
-  // 영상을 뒤집어 보여 주므로 x 가 커지는 쪽이 화면에서 왼쪽(좌회전)이다.
-  const push = { F: [0, -.12], L: [.1, 0], R: [-.1, 0], B: [0, .08] }
+  // 앞으로 밀면 화면에서는 손이 아래로 내려가고(카메라에 가까워진다), 몸 쪽으로 당기면 올라간다.
+  // 좌우는 거울 모드다: 영상을 뒤집어 보여 주므로 x 가 커지는 쪽이 화면에서 왼쪽(좌회전)이다.
+  const push = { F: [0, .12], L: [.1, 0], R: [-.1, 0], B: [0, -.08] }
 
   // ── 시작 설정과 기준 재기 ──
   await click('#rehabStart')
@@ -61,6 +61,13 @@ async function test(browser) {
   await click('#rzPanel [data-act=calib]')
   await wait(() => rehabWalk.calib.step === 0)
   for (const [i, key] of ['F', 'L', 'R', 'B'].entries()) {
+    if (key === 'L') {
+      // 왼쪽을 잴 때 화면에서 오른쪽으로 옮기면 받아들이지 않고 다시 재게 한다 (좌우는 거울 화면에 고정).
+      await hand(...push.R); await pause(400)
+      await hand(0, 0)
+      await wait(() => rehabWalk.calib.tries === 1)
+      assert.equal(await page.evaluate(() => rehabWalk.calib.step), 1)
+    }
     await hand(...push[key]); await pause(400)
     if (i === 1) await shot('calib')
     await hand(0, 0)
@@ -68,8 +75,8 @@ async function test(browser) {
   }
   await wait(() => rehab.state === 'select')
   assert.ok(await page.evaluate(() => rehabWalk.calibrated() && Object.values(rehabWalk.cal.dir).every(Boolean)))
-  // 잰 방향은 화면 축 그대로여야 한다 (위, 화면 왼쪽, 화면 오른쪽, 아래).
-  assert.deepEqual(await page.evaluate(() => rehabWalk.order.map(k => rehabWalk.cal.dir[k].map(Math.sign))), [[0, -1], [1, 0], [-1, 0], [0, 1]])
+  // 좌우로 잰 방향은 화면 축 그대로여야 한다 (화면 왼쪽이 x +).
+  assert.deepEqual(await page.evaluate(() => ['L', 'R'].map(k => rehabWalk.cal.dir[k].map(Math.sign))), [[1, 0, 0], [-1, 0, 0]])
   console.log('기준 재기 완료', JSON.stringify(await page.evaluate(() => rehabWalk.cal.dir), (k, v) => typeof v === 'number' ? +v.toFixed(2) : v))
   await shot('select')
 
@@ -98,11 +105,11 @@ async function test(browser) {
   await hand(0, 0)
   await wait(() => rehabWalk.mv.speed === 0)
   let b = await where()
-  assert.ok(Math.hypot(b.x - a.x, b.z - a.z) > .8, '손을 위로 올리면 걷는다')
-  assert.ok((b.x - a.x) * Math.sin(a.yaw) - (b.z - a.z) * Math.cos(a.yaw) > .5, '보는 쪽으로 걷는다')
+  assert.ok(Math.hypot(b.x - a.x, b.z - a.z) > .8, '앞으로 밀면 걷는다')
+  assert.ok((b.x - a.x) * Math.sin(a.yaw) - (b.z - a.z) * Math.cos(a.yaw) > .5, '앞으로 밀면 보는 쪽으로 걷는다 (뒤로 가지 않는다)')
   await pause(500)
   assert.deepEqual(await where(), b, '처음 위치로 돌아오면 멈춘다')
-  // 화면에서 왼쪽으로 한 번 옮기면 30° 만 돈다. 계속 그 자리에 있어도 더 돌지 않는다.
+  // 왼쪽으로 한 번 밀면 30° 만 돈다. 계속 밀고 있어도 더 돌지 않는다.
   await hand(...push.L)
   await wait(() => rehabWalk.ctl.latched === 'L')
   await wait(() => !rehabWalk.busy())
@@ -124,7 +131,7 @@ async function test(browser) {
   await hand(0, 0)
   await wait(() => rehabWalk.ctl.armed)
   a = await where()
-  assert.ok((b.x - a.x) * Math.sin(b.yaw) - (b.z - a.z) * Math.cos(b.yaw) > .8, '손을 아래로 내리면 한 구간 뒤로 간다')
+  assert.ok((b.x - a.x) * Math.sin(b.yaw) - (b.z - a.z) * Math.cos(b.yaw) > .8, '몸 쪽으로 당기면 한 구간 뒤로 간다 (앞으로 가지 않는다)')
   console.log('한 손 조작 확인 (전진, 좌회전, 우회전, 후진)')
   // 손이 안 보이면 멈추고, 다시 보이면 처음 위치를 다시 잡는다.
   await page.evaluate(() => { puppet.lost = true })
@@ -200,7 +207,7 @@ async function test(browser) {
         const b = document.querySelector('#rzPanel [data-act=rest]').getBoundingClientRect(), c = document.querySelector('.rz-card').getBoundingClientRect()
         return [(b.left + b.width / 2 - c.left - c.width / 2) / (c.width / 2), (b.top + b.height / 2 - c.top - c.height / 2) / (c.height / 2)]
       })
-      await hand(-cx * .8 * .1, cy > 0 ? cy * .8 * .08 : cy * .8 * .12)
+      await hand(-cx * .8 * .1, cy > 0 ? -cy * .8 * .08 : -cy * .8 * .12)
       await pause(700)
       await shot('cursor')
       await wait(() => rehab.state === 'rest', null, 8000)
@@ -243,7 +250,7 @@ async function test(browser) {
   await autoWalk()
   await playSet('4-문')
   assert.ok(await page.evaluate(() => sanctuary.inside && !sanctuary.busy))
-  // 5 목탁 울리기 (레벨 3). 법당 안에서는 손을 위로 올리면 목탁 앞까지 간다.
+  // 5 목탁 울리기 (레벨 3). 법당 안에서는 앞으로 밀면 목탁 앞까지 간다.
   await next(5, 2)
   await hand(...push.F)
   await wait(() => sanctuary.busy)

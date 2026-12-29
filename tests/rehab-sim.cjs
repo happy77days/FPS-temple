@@ -1,41 +1,39 @@
 // 재활 모드의 한 손 방향 인식을 "실제 웹캠에 가까운 조건"에서 검사한다.
-// 방향은 거울처럼 보이는 화면 그대로다: 손을 올리면 전진, 화면에서 왼쪽·오른쪽으로 옮기면 회전, 내리면 후진.
 // 사람의 어깨, 팔꿈치, 손목을 3차원으로 움직이고 카메라 원근으로 투영한 뒤 떨림을 섞어 rehabTracker.feed() 에 넣는다.
 // tests/rehab.cjs 의 가짜 좌표는 화면에서 똑바로 움직이지만, 실제로는 아래와 같은 일이 생긴다. 이 테스트가 그것을 흉내 낸다.
-//   · 손을 똑바로 올리거나 옆으로 옮겨도 카메라 원근 때문에 화면에서는 비스듬히 움직인다
-//   · 팔꿈치를 받친 채 움직이면 손이 둥글게 돈다: 올릴 때 몸 쪽으로 당겨지고, 옆으로 옮길 때 조금 들린다 (arc)
+//   · 카메라 쪽으로 미는 동작은 화면에서 비스듬히(아래쪽, 바깥쪽) 보이거나 거의 움직이지 않고 깊이(z)만 변한다
 //   · 처음 위치로 정확히 돌아오지 못한다 (몇 cm 어긋남), 공중에 든 손은 조금씩 떨린다
 //   · 손이 화면 밖으로 나가도 MediaPipe 는 visibility 를 낮추지 않고, 좌표를 화면 가장자리 근처에 눌러 붙여서 내놓는다
 //     (실측: 화면 밖으로 14% 나간 손목을 4% 나간 것으로 보고, visibility 는 0.98 그대로. 떨림은 서너 배)
-//   node tests/rehab-sim.cjs [주소]       SCENE=overhead,desk,edge,close,slow,half,arc 중 골라 실행 (기본은 전부), TRIALS=방향별 횟수(기본 4)
+//   node tests/rehab-sim.cjs [주소]       SCENE=overhead,desk,edge,close,slow,half,lift 중 골라 실행 (기본은 전부), TRIALS=방향별 횟수(기본 4)
 //   전부 돌리면 17분쯤 걸린다. SCENE 을 나눠 두 개를 동시에 돌려도 된다.
-// 통과 기준: 장면마다 기준 재기가 네 방향 모두 끝나고, 움직인 방향을 85% 이상 맞히고(전체로는 93% 이상), 전진은 손을 올리고 있는 동안
-//   이어지다가 손을 되돌리면 멈추고, 돌아온 뒤 다음 입력을 받을 수 있어야 한다.
-//   떨림은 난수라서 돌릴 때마다 결과가 조금 다르다.
-//   edge 는 일부러 넣은 나쁜 배치(손을 내리면 화면 밖으로 나간다)라서 75% 이상이면 통과로 본다.
+// 좌우는 거울처럼 보이는 화면 축에 고정이고(환자의 왼쪽 = 화면 왼쪽 = 좌회전), 앞뒤는 기준 재기에서 움직인 방향을 쓴다.
+// 통과 기준: 장면마다 기준 재기가 네 방향 모두 끝나고, 민 방향을 85% 이상 맞히고(전체로는 93% 이상), 전진은 미는 동안 이어지다가
+//   손을 되돌리면 멈추고, 돌아온 뒤 다음 입력을 받을 수 있어야 한다.
+//   떨림은 난수라서 돌릴 때마다 결과가 조금 다르다. 여러 번 돌려 보면 전체 95~98% 이고, 틀리는 것은 대부분 움직임이 가장 작은 "몸 쪽 당기기"다.
+//   edge 와 close 는 일부러 넣은 나쁜 배치(화면에 손을 읽을 정보가 모자라다)라서 75% 이상이면 통과로 본다.
 const assert = require('node:assert/strict')
 const { chromium } = require('playwright-core')
 const url = process.argv[2] || 'http://127.0.0.1:8000/'
 const trials = +process.env.TRIALS || 4
 // 거리 단위는 m. cam: 카메라에서 어깨까지 거리(D), 어깨가 카메라보다 낮은 정도(drop), 카메라를 아래로 숙인 각도(tilt, 도)
-// hand: 어깨 기준 손목의 처음 위치(옆, 아래, 앞) / move: 움직이는 거리(위 u, 옆 s, 아래 d) / miss: 돌아올 때 어긋나는 정도 / tremor: 손 떨림
-// time: 한 번 움직이거나 돌아오는 데 걸리는 시간(ms, 기본 1300) / stay: 돌아올 때 덜 돌아오는 정도 (0.4 면 움직인 거리의 40% 를 남긴다)
-// arc: 팔꿈치를 받치고 움직여 손이 둥글게 도는 정도 (올린 거리의 이 비율만큼 몸 쪽으로 당겨지고, 옆으로 옮긴 거리의 30% × 이 비율만큼 들린다)
+// hand: 어깨 기준 손목의 처음 위치(옆, 아래, 앞) / move: 미는 거리(앞, 옆, 몸 쪽) / miss: 돌아올 때 어긋나는 정도 / tremor: 손 떨림
+// time: 한 번 밀거나 돌아오는 데 걸리는 시간(ms, 기본 1300) / stay: 돌아올 때 덜 돌아오는 정도 (0.4 면 민 거리의 40% 를 남긴다)
 const scenes = {
-  // 모니터 위 웹캠이 탁자를 내려다본다. 손을 탁자에 올려 두었다가 들어 올리고, 내릴 때는 탁자 앞 무릎 쪽으로 내린다.
-  overhead: { cam: { D: 1.0, drop: .25, tilt: 30 }, hand: { side: .20, down: .32, front: .30 }, move: { u: .18, s: .18, d: .10 }, miss: .03, tremor: .001 },
-  // 모니터나 노트북의 웹캠이 정면에서 본다. 탁자는 안 보여서 손을 가슴 앞 공중에 들고 움직인다.
-  desk: { cam: { D: .9, drop: .10, tilt: 0 }, hand: { side: .17, down: .05, front: .30 }, move: { u: .15, s: .15, d: .08 }, miss: .04, tremor: .004 },
-  // 정면 웹캠인데 손이 화면 아래 끝에 걸쳐 있어 손을 내리면 화면 밖으로 나간다.
-  edge: { hard: true, cam: { D: .9, drop: .10, tilt: 0 }, hand: { side: .17, down: .13, front: .30 }, move: { u: .15, s: .15, d: .12 }, miss: .04, tremor: .003 },
-  // 카메라 가까이에서 몸 가운데 앞에 손을 든다. 조금만 움직여도 화면에서는 크게 움직인다.
-  close: { cam: { D: .8, drop: .0, tilt: 0 }, hand: { side: .04, down: .02, front: .28 }, move: { u: .16, s: .16, d: .14 }, miss: .04, tremor: .004 },
+  // 모니터 위 웹캠이 탁자를 내려다본다. 손을 탁자에 올리고 민다. (설계 문서가 가정한 배치)
+  overhead: { cam: { D: 1.0, drop: .25, tilt: 30 }, hand: { side: .20, down: .32, front: .30 }, move: { f: .22, s: .18, b: .12 }, miss: .03, tremor: .001 },
+  // 모니터나 노트북의 웹캠이 정면에서 본다. 탁자는 안 보여서 손을 가슴 앞 공중에 들고 민다.
+  desk: { cam: { D: .9, drop: .10, tilt: 0 }, hand: { side: .17, down: .05, front: .30 }, move: { f: .20, s: .15, b: .12 }, miss: .04, tremor: .004 },
+  // 정면 웹캠인데 손이 화면 아래 끝에 걸쳐 있어 앞으로 밀면 화면 밖으로 나간다.
+  edge: { hard: true, cam: { D: .9, drop: .10, tilt: 0 }, hand: { side: .17, down: .13, front: .30 }, move: { f: .20, s: .15, b: .12 }, miss: .04, tremor: .003 },
+  // 카메라를 똑바로 향해 손을 든다. 앞뒤로 밀어도 화면에서는 거의 움직이지 않고 깊이만 변한다.
+  close: { hard: true, cam: { D: .8, drop: .0, tilt: 0 }, hand: { side: .04, down: .02, front: .28 }, move: { f: .22, s: .16, b: .14 }, miss: .04, tremor: .004 },
   // 설계 문서의 중등도 속도(한 번에 3~4초)로 천천히 움직이고, 돌아올 때 크게 어긋난다.
-  slow: { cam: { D: 1.0, drop: .25, tilt: 30 }, hand: { side: .20, down: .32, front: .30 }, move: { u: .18, s: .16, d: .10 }, miss: .06, tremor: .002, time: 3500 },
-  // 처음 위치까지 다 돌아오지 않고 움직인 거리의 40% 를 남긴 채 멈춘다.
-  half: { cam: { D: .9, drop: .10, tilt: 0 }, hand: { side: .17, down: .05, front: .30 }, move: { u: .15, s: .15, d: .08 }, miss: .02, tremor: .003, stay: .4 },
-  // 탁자에 팔꿈치를 받친 채 움직여 손이 둥글게 돈다.
-  arc: { cam: { D: 1.0, drop: .25, tilt: 30 }, hand: { side: .20, down: .32, front: .30 }, move: { u: .18, s: .18, d: .10 }, miss: .03, tremor: .002, arc: .6 }
+  slow: { cam: { D: 1.0, drop: .25, tilt: 30 }, hand: { side: .20, down: .32, front: .30 }, move: { f: .20, s: .16, b: .12 }, miss: .06, tremor: .002, time: 3500 },
+  // 처음 위치까지 다 돌아오지 않고 민 거리의 40% 를 남긴 채 멈춘다.
+  half: { cam: { D: .9, drop: .10, tilt: 0 }, hand: { side: .17, down: .05, front: .30 }, move: { f: .20, s: .15, b: .12 }, miss: .02, tremor: .003, stay: .4 },
+  // 앞으로 미는 대신 손을 들어 올리고(f 만큼 위로), 당기는 대신 내린다(b 만큼 아래로). 앞뒤는 환자가 정한 동작을 따라야 한다.
+  lift: { lift: true, cam: { D: .9, drop: .10, tilt: 0 }, hand: { side: .17, down: .05, front: .30 }, move: { f: .15, s: .15, b: .08 }, miss: .03, tremor: .003 }
 }
 
 async function run(browser, name) {
@@ -53,7 +51,7 @@ async function run(browser, name) {
     let seed = 20261228
     const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
     const normal = () => Math.sqrt(-2 * Math.log(rand() + 1e-9)) * Math.cos(2 * Math.PI * rand())
-    // 좌표계: x 영상 오른쪽(환자의 왼쪽, 거울처럼 뒤집어 보여 주는 화면에서는 왼쪽), y 아래, z 카메라에서 멀어지는 쪽.
+    // 좌표계: x 영상 오른쪽(환자의 왼쪽), y 아래, z 카메라에서 멀어지는 쪽. 환자의 "앞"은 z 가 줄어드는 쪽이다.
     const shoulder = { L: [.19, drop, D], R: [-.19, drop, D] }
     const home = { L: [scene.hand.side, drop + scene.hand.down, D - scene.hand.front], R: [-scene.hand.side, drop + scene.hand.down, D - scene.hand.front] }
     const hand = { L: home.L.slice(), R: home.R.slice() }, plan = { L: null, R: null }, jitter = {}
@@ -97,11 +95,10 @@ async function run(browser, name) {
     }
     window.sim = {
       lost: false, hand, log: [], inFrame: () => { const [u, v] = project(hand.R); return u > 0 && u < 1 && v > 0 && v < 1 },
-      // 오른손을 지금 놓인 자리에서 (위 u, 환자의 왼쪽 l) 만큼 옮긴다. u 와 l 이 0 이면 처음 위치로 돌아오는데, miss 만큼 어긋난 곳에 멈춘다.
-      move(u, l, time, exact) {
-        const e = exact ? 0 : scene.miss, off = () => e * (2 * rand() - 1), back = !u && !l, stay = back && !exact ? scene.stay || 0 : 0, arc = scene.arc || 0
-        const to = back ? home.R.map((h, i) => h + stay * (hand.R[i] - h) + off() * (i === 2 ? .5 : 1))
-          : [hand.R[0] + l, hand.R[1] - u - .3 * arc * Math.abs(l), hand.R[2] + arc * Math.max(0, u)]
+      // 오른손을 지금 놓인 자리에서 (앞 f, 환자의 왼쪽 l) 만큼 옮긴다. f 와 l 이 0 이면 처음 위치로 돌아오는데, miss 만큼 어긋난 곳에 멈춘다.
+      move(f, l, time, exact) {
+        const e = exact ? 0 : scene.miss, off = () => e * (2 * rand() - 1), back = !f && !l, stay = back && !exact ? scene.stay || 0 : 0
+        const to = back ? [home.R[0] + stay * (hand.R[0] - home.R[0]) + off(), home.R[1] + off() * .5, home.R[2] + stay * (hand.R[2] - home.R[2]) + off()] : scene.lift ? [hand.R[0] + l, hand.R[1] - f, hand.R[2]] : [hand.R[0] + l, hand.R[1], hand.R[2] - f]
         plan.R = { from: hand.R.slice(), to, start: performance.now(), time }
       }
     }
@@ -114,8 +111,8 @@ async function run(browser, name) {
     setInterval(() => { const c = rehabWalk.ctl, h = rehabTracker.pose.R; if (sim.tracing && h) sim.trace.push([c.latched || '.', c.preview || '.', c.armed ? 'a' : '-', c.point.map(n => n.toFixed(2)).join(','), h.x.toFixed(2), h.y.toFixed(2), (h.d ?? 0).toFixed(2), c.peak.toFixed(2)].join(' ')) }, 100)
   }, scene)
   const T = scene.time || 1300
-  const move = async (u, l, time, exact) => { await page.evaluate(([u, l, time, exact]) => sim.move(u, l, time, exact), [u, l, time, exact]); await pause(time) }
-  const push = { F: [scene.move.u, 0], L: [0, scene.move.s], R: [0, -scene.move.s], B: [-scene.move.d, 0] }
+  const move = async (f, l, time, exact) => { await page.evaluate(([f, l, time, exact]) => sim.move(f, l, time, exact), [f, l, time, exact]); await pause(time) }
+  const push = { F: [scene.move.f, 0], L: [0, scene.move.s], R: [0, -scene.move.s], B: [-scene.move.b, 0] }
   const report = { scene: name, calibrated: [], skipped: [], fired: {}, ok: 0, wrong: 0, missed: 0, extra: 0, kept: 0, stopped: 0, rearmed: 0, total: 0 }
 
   // ── 기준 재기 ──
@@ -135,7 +132,7 @@ async function run(browser, name) {
   }
   report.vectors = await page.evaluate(() => Object.fromEntries(Object.entries(rehabWalk.cal.dir).map(([k, v]) => [k, v && Array.from(v, n => +n.toFixed(2))])))
   if (!report.posture) {
-    // ── 산책: 방향마다 움직이고, 잠깐 버티고, 돌아온다 ──
+    // ── 산책: 방향마다 밀고, 잠깐 버티고, 돌아온다 ──
     await wait(() => rehab.state === 'select')
     await page.locator('#rzPanel .rz-mission[data-v="6"]').click()
     await page.locator('#rzPanel [data-act=go]').click()
