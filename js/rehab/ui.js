@@ -82,7 +82,7 @@ const rehabUI=(()=>{
  function thumb(el,id){if(el.dataset.id!==String(id||'')){el.dataset.id=id||'';el.innerHTML=id?rehabIcons.get('m'+id):''}}
  function dest(title,sub,id){text($$('#rzDest strong'),title);text($$('#rzDest span'),sub);thumb($$('#rzDest .rz-thumb'),id)}
  // dir: 'F'|'L'|'R'|'B'|'' , state: 'preview'(미리 보기) | 'active'(입력)
- // point: 손이 처음 위치에서 움직인 정도 ([오른쪽, 몸 쪽] 이 +, 1 이 잰 범위 끝). 가운데 점이 따라 움직이고, 점선 원(40%)을 넘으면 입력이다.
+ // point: 손이 처음 위치에서 움직인 정도 (거울처럼 보이는 화면 그대로 [오른쪽, 아래] 가 +, 1 이 잰 범위 끝). 가운데 점이 따라 움직이고, 점선 원(40%)을 넘으면 입력이다.
  const padDot=$$('#rzPad b')
  function pad(dir,state,point){
   for(const key in pads){const el=pads[key];el.className=key===dir?state:''}
