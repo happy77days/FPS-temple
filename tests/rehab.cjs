@@ -55,6 +55,11 @@ async function test(browser) {
 
   // ── 시작 설정과 기준 재기 ──
   await click('#rehabStart')
+  // 먼저 이름이나 별명을 정한다. 기록이 그 이름으로 쌓인다 (관리자 모드 검사는 tests/rehab-admin.cjs).
+  await wait(() => rehab.on && rehab.state === 'patient')
+  await shot('patient')
+  await page.locator('#rzName').fill('시험')
+  await click('#rzPanel [data-act=start]')
   await wait(() => rehab.on && rehab.state === 'setup')
   await page.waitForSelector('#rzPanel [data-act=calib]:enabled')
   await shot('setup')
@@ -272,6 +277,10 @@ async function test(browser) {
   assert.match(text, /6 \/ 6곳/)
   assert.match(text, /6 \/ 6개/)
   assert.match(await page.locator('#log').innerText(), /산책 기록\s+6 \/ 6/)
+  // 여섯 세트가 모두 환자 기록에 남는다. 가짜 사람은 매번 목표에 닿으므로 시도와 수행 횟수가 같다 (좌우로 닦기도 한 번에 시도 한 번).
+  const sets = await page.evaluate(() => rehab.patient.sessions.at(-1).sets)
+  assert.deepEqual(sets.map(s => s.id), [1, 2, 3, 4, 5, 6])
+  for (const s of sets) assert.ok(s.complete && s.tries === s.count && s.count === s.total && s.range.max > .2 && s.goal > .05, JSON.stringify(s))
   await click('#rzPanel [data-act=end]')
   await wait(() => !rehab.on)
   assert.equal(await page.evaluate(() => document.body.classList.contains('rehab')), false)

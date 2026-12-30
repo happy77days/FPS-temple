@@ -1,13 +1,14 @@
 // ═══════════════════════════════════════════════════════════════
 // 시작 화면 (#dawnBoot)
-//   로딩 진행률, "게임 시작" 버튼, "웹캠 재활 산책" 버튼(second, js/rehab/flow.js 의 rehab.begin 을 부른다), 실패 시 "다시 시도".
+//   로딩 진행률, "게임 시작" 버튼, "웹캠 재활 산책" 버튼(second, js/rehab/flow.js 의 rehab.begin 을 부른다),
+//   "관리자 모드" 버튼(third, js/rehab/admin.js 의 rehabAdmin.show 를 부른다. 시작 화면 위에 뜨고 닫으면 시작 화면으로 돌아온다), 실패 시 "다시 시도".
 //   dawn.reserve()/complete()  장면 준비 작업 수를 세고 완료를 알린다.
 //   dawn.models()/fetched()    모델 파일 다운로드 수를 센다.
 //   dawn.seal()                모든 작업 등록이 끝났음을 알린다 (main.js에서 호출).
 //   화면 모양(CSS, 해안 실루엣 SVG)은 index.html에 있다.
 // ═══════════════════════════════════════════════════════════════
 const dawn=(()=>{
- const screen=document.getElementById('dawnBoot'),track=screen.querySelector('.track'),label=screen.querySelector('span'),button=screen.querySelector('button'),second=screen.querySelector('#rehabStart')
+ const screen=document.getElementById('dawnBoot'),track=screen.querySelector('.track'),label=screen.querySelector('span'),button=screen.querySelector('button'),second=screen.querySelector('#rehabStart'),third=screen.querySelector('#adminStart')
  let total=1,done=0,sealed=false,failed=false,warming=false,timer
  let fetched=0,files=0
  const reserve=(n=1)=>{total+=n}
@@ -23,6 +24,7 @@ const dawn=(()=>{
    label.textContent='불러오지 못했습니다'
    button.textContent='다시 시도';button.onclick=()=>location.reload();button.disabled=false
    if(second)second.disabled=true
+   if(third)third.disabled=true
  }
  function watch(){clearTimeout(timer);timer=setTimeout(fail,90000)}
  function update(){
@@ -58,12 +60,13 @@ const dawn=(()=>{
        button.onclick=start
        button.disabled=false
        if(second&&window.rehab){second.onclick=()=>{if(start())rehab.begin()};second.disabled=false}
+       if(third&&window.rehabAdmin){third.onclick=()=>rehabAdmin.show();third.disabled=false}
        })
      }catch(e){console.error(e);fail()}
    }))
  }
  function lock(e){
-   const usable=[button,second].filter(b=>b&&!b.disabled)
+   const usable=[button,second,third].filter(b=>b&&!b.disabled)
    if(e.key==='Tab'){e.preventDefault();if(usable.length)usable[(usable.indexOf(document.activeElement)+1)%usable.length].focus()}
    if(!usable.includes(e.target))e.preventDefault()
    e.stopImmediatePropagation()

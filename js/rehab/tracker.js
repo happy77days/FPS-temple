@@ -9,6 +9,7 @@
 //              손목이 영상 밖으로 나가도 MediaPipe 는 visibility 를 낮추지 않고 좌표를 가장자리 근처에 붙여서 내놓는다 (실측).
 //              그래서 ok 는 잠깐 끊겨도 KEEP 동안 유지하고, 가장자리에 닿은 것은 edge 로 따로 알린다.
 //       both   두 손목의 가운데 점, gap 두 손목 사이 거리, tilt 어깨 기울기(rad)
+//       mid, sw 어깨 가운데와 어깨 너비(영상 좌표, 천천히 따라간다), neck 귀에서 어깨까지의 높이 {L,R}. 보상동작 기록(stages.js)에 쓴다.
 //   · draw(ctx,w,h,mark): 미리보기에 영상과 어깨·팔 선, 손목 표시를 그린다. 거울처럼 좌우를 뒤집어 보여 준다.
 //   · feed(landmarks): 카메라 없이 좌표를 직접 넣는다 (tests/rehab.cjs 에서 쓴다)
 //   모델을 바꾸려면 MODEL 의 파일 이름을 바꾼다 (pose_landmarker_full.task 가 더 정확하지만 느리다).
@@ -20,7 +21,7 @@ const rehabTracker=(()=>{
  video.muted=true;video.playsInline=true;video.setAttribute('playsinline','')
  let stream=null,landmarker=null,loading=null,vision=null,delegate='',lastFrame=-1,lastRun=0,cost=25,fake=false,failures=0
  const KEEP=350                 // 손목 인식이 끊겨도 이 시간(ms) 동안은 보이는 것으로 친다. 한두 프레임 흐려져도 걷기가 끊기지 않게 한다.
- const pose={seen:false,at:0,aspect:4/3,sw:.2,mid:null,zmid:0,tilt:0,L:null,R:null,both:null,gap:9,raw:null}
+ const pose={seen:false,at:0,aspect:4/3,sw:.2,mid:null,zmid:0,tilt:0,neck:{L:null,R:null},L:null,R:null,both:null,gap:9,raw:null}
  // 떨림은 줄이고 움직임은 바로 따라가는 필터 (One Euro)
  function smoother(minCut=1.3,beta=2.2){
   let x,y,vx=0,vy=0,last=0
@@ -61,6 +62,9 @@ const rehabTracker=(()=>{
   if(k===1){pose.mid=mid;pose.sw=sw;pose.zmid=deep?zmid:0}
   else{pose.mid[0]+=k*(mid[0]-pose.mid[0]);pose.mid[1]+=k*(mid[1]-pose.mid[1]);pose.sw+=k*(sw-pose.sw);if(deep)pose.zmid+=k*(zmid-pose.zmid)}
   pose.tilt=Math.atan2(ls[1]-rs[1],ls[0]-rs[0])
+  // 귀에서 어깨까지의 높이(어깨 너비 대비). 어깨를 으쓱하면 줄어든다. 귀가 안 보이면 null.
+  const drop=(i,shoulder)=>{const e=lm[i];return e&&(e.visibility??1)>=.5&&Number.isFinite(e.y)?(shoulder[1]-e.y)/sw:null}
+  pose.neck={L:drop(7,ls),R:drop(8,rs)}
   for(const [side,i] of [['L',15],['R',16]]){
    const p=lm[i],w=P(i)
    const clear=(p.visibility??1)>=.4&&p.x>-.15&&p.x<1.15&&p.y>-.15&&p.y<1.2

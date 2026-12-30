@@ -20,6 +20,9 @@ async function main() {
     await page.goto(url, { waitUntil: 'commit' })
     await page.waitForSelector('#rehabStart:enabled', { timeout: 120000 })
     await page.locator('#rehabStart').click()
+    // 이름이나 별명을 정해야 시작 설정으로 넘어간다.
+    await page.locator('#rzName').fill('시험')
+    await page.locator('#rzPanel [data-act=start]').click()
     // 카메라가 켜지고 모델이 준비되면 "기준 자세 측정하기" 버튼이 켜진다.
     await page.waitForSelector('#rzPanel [data-act=calib]:enabled', { timeout: 120000 })
     await page.waitForFunction(() => rehabTracker.pose.at > 0, null, { timeout: 60000 })

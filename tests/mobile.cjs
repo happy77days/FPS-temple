@@ -32,7 +32,7 @@ async function test(browser) {
     assert.equal(await page.locator('#dawnBoot b').textContent(), '100%')
     console.log('시작 가능 시점(ms)', await page.evaluate(() =>
       Math.round(performance.getEntriesByName('gameReady')[0].startTime)))
-    await tap('#dawnBoot button:not(#rehabStart)')
+    await tap('#dawnBoot button:not(#rehabStart):not(#adminStart)')
   }
   async function visit(id) {
     await tap('#log')

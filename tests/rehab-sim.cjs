@@ -117,6 +117,9 @@ async function run(browser, name) {
 
   // ── 기준 재기 ──
   await page.locator('#rehabStart').click()
+  // 이름이나 별명을 정해야 시작 설정으로 넘어간다.
+  await page.locator('#rzName').fill('시험')
+  await page.locator('#rzPanel [data-act=start]').click()
   await page.waitForSelector('#rzPanel [data-act=calib]:enabled')
   await page.locator('#rzPanel [data-act=calib]').click()
   try { await wait(() => rehabWalk.calib.step === 0, null, 20000) } catch { report.posture = '편한 자세 확인이 20초 안에 끝나지 않음' }
